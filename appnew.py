@@ -2033,246 +2033,667 @@ else:
                     else: st.success(f"All claims cleared for {drill_scheme}! No pending records.")
 
         # ==========================================
-        # 5. PERFORMANCE & PROFITABILITY (360 + LEAKAGE)
+        # 5. PERFORMANCE & PROFITABILITY
         # ==========================================
+
         elif selected_tab == "Performance & Profitability":
-            st.header("🚀 Universal 360° Performance Profile")
-            st.info("💡 Deep insights into Any Entity and Business Margin Leakage. (Controlled by Global Date Filter)")
-            
-            sub_p1, sub_p2 = st.tabs(["🌍 360° Performance Profile", "🛡️ Advanced Margin Leakage Radar"])
-            
-            with sub_p1:
-                st.markdown("### 🌍 Select Category to View Profile")
-                p_cat1, p_cat2 = st.columns(2)
-                
-                profile_type = p_cat1.selectbox("1. Select Grouping Category:", ["Sales Consultant Name", "ASM", "SM", "Outlet", "Segment", "Model"])
-                
-                if profile_type in df.columns:
-                    entities = sorted([str(c) for c in df[profile_type].dropna().unique() if str(c).strip() != ""])
-                    if entities:
-                        selected_entity = p_cat2.selectbox(f"2. Select a {profile_type}:", entities)
-                        c_df = df[df[profile_type].astype(str) == selected_entity].copy()
-                        
-                        st.markdown("---")
-                        st.markdown(f"### Live Profile: **{selected_entity}**")
-                        
-                        c_veh = len(c_df)
-                        c_exp_margin = c_df['Expected Final Margin'].sum() if 'Expected Final Margin' in c_df.columns else 0
-                        c_margin = c_df['FINAL MARGIN'].sum() if 'FINAL MARGIN' in c_df.columns else 0
-                        c_avg_margin = (c_margin / c_veh) if c_veh > 0 else 0
-                        
-                        oem_cols = ["OEM - RETAIL SCHEME", "OEM - CORPORATE SCHEME", "OEM - EXCHANGE SCHEME", "OEM - SPECIAL SCHEME", "OEM - WHOLESALE SUPPORT", "OEM - LOYALTY BONUS", "OEM - OTHERS"]
-                        avail_oem = [c for c in oem_cols if c in c_df.columns]
-                        if avail_oem:
-                            c_df['CALC_OEM'] = c_df[avail_oem].sum(axis=1)
-                            c_df['TOTAL OEM DISCOUNTS'] = np.where(c_df.get('TOTAL OEM DISCOUNTS', 0) > 0, c_df.get('TOTAL OEM DISCOUNTS', 0), c_df['CALC_OEM'])
-                            
-                        c_given = c_df.get('TOTAL OEM DISCOUNTS', pd.Series([0])).sum()
-                        c_rec = c_df['TOTAL RECEIVED OEM NET DISCOUNTS'].sum() if 'TOTAL RECEIVED OEM NET DISCOUNTS' in c_df.columns else 0
-                        c_rec_rate = (c_rec / c_given * 100) if c_given > 0 else 0
-                        
-                        prof_kpi_html = f"""
-                        <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
-                            <div style="flex: 1; min-width: 140px; background-color: #f0fdf4; padding: 20px; border-radius: 10px; border: 1px solid #bbf7d0;">
-                                <p style="margin: 0; color: #166534; font-size: 13px; font-weight: 600;">Vehicles Sold</p>
-                                <h3 style="margin: 5px 0 0 0; color: #14532d; font-size: 24px;">{c_veh}</h3>
-                            </div>
-                            <div style="flex: 1; min-width: 140px; background-color: #eff6ff; padding: 20px; border-radius: 10px; border: 1px solid #bfdbfe;">
-                                <p style="margin: 0; color: #1e40af; font-size: 13px; font-weight: 600;">Expected Margin</p>
-                                <h3 style="margin: 5px 0 0 0; color: #1e3a8a; font-size: 24px;">₹ {format_lakhs(c_exp_margin)}</h3>
-                            </div>
-                            <div style="flex: 1; min-width: 140px; background-color: #eff6ff; padding: 20px; border-radius: 10px; border: 1px solid #bfdbfe;">
-                                <p style="margin: 0; color: #1e40af; font-size: 13px; font-weight: 600;">Actual Net Margin</p>
-                                <h3 style="margin: 5px 0 0 0; color: #1e3a8a; font-size: 24px;">₹ {format_lakhs(c_margin)}</h3>
-                            </div>
-                            <div style="flex: 1; min-width: 140px; background-color: #fdf4ff; padding: 20px; border-radius: 10px; border: 1px solid #fbcfe8;">
-                                <p style="margin: 0; color: #86198f; font-size: 13px; font-weight: 600;">Avg Margin / Car</p>
-                                <h3 style="margin: 5px 0 0 0; color: #701a75; font-size: 24px;">₹ {format_lakhs(c_avg_margin)}</h3>
-                            </div>
-                            <div style="flex: 1; min-width: 140px; background-color: #fff7ed; padding: 20px; border-radius: 10px; border: 1px solid #ffedd5;">
-                                <p style="margin: 0; color: #c2410c; font-size: 13px; font-weight: 600;">OEM Claim Recovery</p>
-                                <h3 style="margin: 5px 0 0 0; color: #9a3412; font-size: 24px;">{c_rec_rate:.1f}%</h3>
-                            </div>
-                        </div>
-                        """
-                        st.markdown(prof_kpi_html, unsafe_allow_html=True)
-                        
-                        st.markdown("---")
-                        st.markdown(f"### 🎯 Target vs Contribution for {selected_entity}")
-                        tc1, tc2 = st.columns(2)
-                        with tc1:
-                            tot_dealer_veh = len(df)
-                            contrib_pct = (c_veh / tot_dealer_veh * 100) if tot_dealer_veh > 0 else 0
-                            st.info(f"**Dealership Contribution:** {selected_entity} contributed **{contrib_pct:.1f}%** to total sales ({c_veh} out of {tot_dealer_veh} cars).")
-                            st.progress(min(int(contrib_pct)/100.0, 1.0))
+                st.header("🚀 Advanced 360° Performance, Target vs Achievement & Profitability Command Center")
+                st.info("💡 Integrated with **Multi-Year Target vs Achv Hub ➔ 3. FSC-Wise Retail Tgt Vs Achv** (`Manual TGT` + `Auto Pure-Retail ACH` & `New Joinee Sync`) plus live **Finance & Insurance Penetration %**, **Rankings**, **Per-Car Averages**, **Month-on-Month Trends**, and **Executive Presentation Export**.")
 
-                        with tc2:
-                            current_month = pd.to_datetime('today').strftime('%Y-%m')
-                            targets_data = load_targets_db()
-                            entity_target = 0
-                            if profile_type == "Sales Consultant Name":
-                                for seg, seg_data in targets_data.get(current_month, {}).items():
-                                    entity_target += seg_data.get("consultants", {}).get(selected_entity, 0)
-                            elif profile_type == "Model":
-                                for seg, seg_data in targets_data.get(current_month, {}).items():
-                                    entity_target += seg_data.get("models", {}).get(selected_entity, 0)
-                            
-                            if entity_target > 0:
-                                achv_pct = (c_veh / entity_target * 100)
-                                st.success(f"**Target Achievement ({current_month}):** Achieved **{achv_pct:.1f}%** of Target ({c_veh} out of {entity_target} cars).")
-                                st.progress(min(int(achv_pct)/100.0, 1.0))
-                            else:
-                                st.warning(f"**Target Achievement:** No target assigned for {selected_entity} in {current_month}.")
+                import openpyxl as _xl_perf
 
-                        st.markdown("---")
-                        st.markdown(f"### 🏦 Finance & Insurance Breakdown for {selected_entity}")
-                        fc1, fc2 = st.columns(2)
-                        with fc1:
-                            if 'FINANCE IN/OUT' in c_df.columns:
-                                c_fin = c_df['FINANCE IN/OUT'].astype(str).str.strip().str.upper().replace({'': 'UNKNOWN', 'NAN': 'UNKNOWN'}).fillna('UNKNOWN').value_counts().reset_index()
-                                c_fin.columns = ['Type', 'Count']
-                                fig_cfin = px.pie(c_fin, values='Count', names='Type', title="💳 Finance Penetration", hole=0.5, color_discrete_sequence=px.colors.qualitative.Set2)
-                                st.plotly_chart(fig_cfin, use_container_width=True)
-                            else: st.info("Finance data not available.")
-                            
-                        with fc2:
-                            if 'INSURANCE IN/OUT' in c_df.columns:
-                                c_ins = c_df['INSURANCE IN/OUT'].astype(str).str.strip().str.upper().replace({'': 'UNKNOWN', 'NAN': 'UNKNOWN'}).fillna('UNKNOWN').value_counts().reset_index()
-                                c_ins.columns = ['Type', 'Count']
-                                fig_cins = px.pie(c_ins, values='Count', names='Type', title="🛡️ Insurance Penetration", hole=0.5, color_discrete_sequence=px.colors.qualitative.Set3)
-                                st.plotly_chart(fig_cins, use_container_width=True)
-                            else: st.info("Insurance data not available.")
+                PERF_FY_MONTHS = ['APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC', 'JAN', 'FEB', 'MAR']
+                PERF_FYS = [f"FY {y}-{str(y+1)[-2:]}" for y in range(2023, 2035)]
+                PERF_HUB_DB_FILE = "billing_tgt_achv_clean_db.json"
+                PERF_STORE_FILE = "fsc_retail_hub_entries.json"
 
-                        st.markdown("---")
-                        ch1, ch2 = st.columns(2)
-                        with ch1:
-                            if 'Invoice Date' in c_df.columns:
-                                c_df['Month_Year'] = c_df['Invoice Date'].dt.strftime('%b-%Y')
-                                trend = c_df.groupby('Month_Year').size().reset_index(name='Sold')
-                                if not trend.empty:
-                                    fig1 = px.bar(trend, x='Month_Year', y='Sold', title="Monthly Sales Trend", text_auto=True)
-                                    st.plotly_chart(fig1, use_container_width=True)
-                        with ch2:
-                            if profile_type == 'Segment': pie_col = 'Model'
-                            elif profile_type == 'Model': pie_col = 'Outlet'
-                            else: pie_col = 'Segment'
-                            
-                            if pie_col in c_df.columns:
-                                seg = c_df[pie_col].fillna('Unknown').value_counts().reset_index()
-                                seg.columns = [pie_col, 'Count']
-                                fig2 = px.pie(seg, values='Count', names=pie_col, title=f"Distribution by {pie_col}", hole=0.4)
-                                st.plotly_chart(fig2, use_container_width=True)
-                        
-                        st.markdown(f"**Detailed Vehicle List for {selected_entity}**")
-                        show_c_cols = [c for c in ['Invoice Date', 'Customer Name', 'Chassis No.', 'Model', 'Segment', 'Outlet', 'Sales Consultant Name', 'Expected Final Margin', 'MARGIN', 'FINAL MARGIN'] if c in c_df.columns]
-                        if 'Invoice Date' in show_c_cols: c_df['Invoice Date'] = c_df['Invoice Date'].dt.strftime('%d-%m-%Y')
-                        st.dataframe(c_df[show_c_cols].style.format({'Expected Final Margin': lambda x: f"₹ {format_lakhs(x)}", 'MARGIN': lambda x: f"₹ {format_lakhs(x)}", 'FINAL MARGIN': lambda x: f"₹ {format_lakhs(x)}"}), use_container_width=True)
+                def _perf_norm_seg(val):
+                    s = str(val or "PV").strip().upper()
+                    if s in ["PERSONAL", "PV"]: return "PV"
+                    if s in ["MEAL", "BEV"]: return "BEV"
+                    if s in ["UVS", "CV"]: return "CV"
+                    if s in ["LMM"]: return "LMM"
+                    return s or "PV"
 
+                def _perf_norm_month_str(val, fy_yr=2026):
+                    if val is None or pd.isna(val):
+                        return None
+                    if isinstance(val, (pd.Timestamp,)) or "datetime" in str(type(val)):
+                        ts_m = pd.to_datetime(val, errors="coerce")
+                        return ts_m.strftime("%b-%Y") if pd.notna(ts_m) else None
+                    txt = str(val).strip()
+                    if not txt or txt.upper() in ["NAN", "NONE", "ALL", "ROW LABELS", "MONTH"]:
+                        return None
+                    dt_p = pd.to_datetime(txt, errors="coerce")
+                    if pd.notna(dt_p) and ("-" in txt or "/" in txt or len(txt) > 3):
+                        return dt_p.strftime("%b-%Y")
+                    m3 = txt.upper()[:3]
+                    m_map = {
+                        "APR": f"Apr-{fy_yr}", "MAY": f"May-{fy_yr}", "JUN": f"Jun-{fy_yr}",
+                        "JUL": f"Jul-{fy_yr}", "AUG": f"Aug-{fy_yr}", "SEP": f"Sep-{fy_yr}",
+                        "OCT": f"Oct-{fy_yr}", "NOV": f"Nov-{fy_yr}", "DEC": f"Dec-{fy_yr}",
+                        "JAN": f"Jan-{fy_yr+1}", "FEB": f"Feb-{fy_yr+1}", "MAR": f"Mar-{fy_yr+1}"
+                    }
+                    return m_map.get(m3, txt)
+
+                def _perf_load_renames_and_deleted():
+                    renames, deleted = {}, set()
+                    for p_json in [PERF_HUB_DB_FILE, PERF_STORE_FILE]:
+                        if os.path.exists(p_json):
+                            try:
+                                with open(p_json, "r", encoding="utf-8") as fj:
+                                    obj = json.load(fj)
+                                if isinstance(obj, dict):
+                                    if isinstance(obj.get("fsc_renames"), dict):
+                                        for k_r, v_r in obj["fsc_renames"].items():
+                                            renames[str(k_r).upper().strip()] = str(v_r).strip()
+                                    if isinstance(obj.get("deleted_fscs"), list):
+                                        for d_f in obj["deleted_fscs"]:
+                                            deleted.add(str(d_f).upper().strip())
+                            except Exception:
+                                pass
+                    return renames, deleted
+
+                def _perf_apply_fsc_rename(name_str, renames_map):
+                    s = str(name_str or "").strip()
+                    if not s:
+                        return ""
+                    seen = set()
+                    while s.upper().strip() in renames_map and s.upper().strip() not in seen:
+                        seen.add(s.upper().strip())
+                        s = str(renames_map[s.upper().strip()]).strip()
+                    return s
+
+                def _perf_build_fsc_tgt_ach_df(fy_label, src_sales_df):
+                    try:
+                        fy_yr = int(fy_label.split()[1].split("-")[0])
+                    except Exception:
+                        fy_yr = 2026
+                    fy_m_labels = [
+                        f"Apr-{fy_yr}", f"May-{fy_yr}", f"Jun-{fy_yr}", f"Jul-{fy_yr}",
+                        f"Aug-{fy_yr}", f"Sep-{fy_yr}", f"Oct-{fy_yr}", f"Nov-{fy_yr}",
+                        f"Dec-{fy_yr}", f"Jan-{fy_yr+1}", f"Feb-{fy_yr+1}", f"Mar-{fy_yr+1}"
+                    ]
+                    renames_map, deleted_set = _perf_load_renames_and_deleted()
+                    base_raw = raw_df.copy() if (raw_df is not None and not raw_df.empty) else src_sales_df.copy()
+                    ach_lookup, meta_lookup, one_tgt_lookup = {}, {}, {}
+                    if base_raw is not None and not base_raw.empty and "Sales Consultant Name" in base_raw.columns:
+                        tmp_o = base_raw.copy()
+                        if "Invoice Date" in tmp_o.columns:
+                            tmp_o["Invoice Date"] = pd.to_datetime(tmp_o["Invoice Date"], errors="coerce")
+                            dt_s = pd.Timestamp(f"{fy_yr}-04-01")
+                            dt_e = pd.Timestamp(f"{fy_yr+1}-03-31 23:59:59")
+                            tmp_o = tmp_o[(tmp_o["Invoice Date"] >= dt_s) & (tmp_o["Invoice Date"] <= dt_e)].copy()
+                        if not tmp_o.empty:
+                            tmp_o["FSC_Disp"] = tmp_o["Sales Consultant Name"].fillna("").astype(str).str.strip().apply(lambda x: _perf_apply_fsc_rename(x, renames_map))
+                            tmp_o["FSC_Key"] = tmp_o["FSC_Disp"].str.upper().str.strip()
+                            tmp_o = tmp_o[(tmp_o["FSC_Key"] != "") & (tmp_o["FSC_Key"] != "NAN") & (~tmp_o["FSC_Key"].isin(deleted_set))].copy()
+                            if "Invoice Date" in tmp_o.columns:
+                                for fk_g, grp_g in tmp_o.sort_values("Invoice Date", ascending=False).groupby("FSC_Key", sort=False):
+                                    seg_g = _perf_norm_seg(grp_g["Segment"].dropna().iloc[0]) if "Segment" in grp_g.columns and not grp_g["Segment"].dropna().empty else "PV"
+                                    sm_g = str(grp_g["SM"].dropna().iloc[0]).strip() if "SM" in grp_g.columns and not grp_g["SM"].dropna().empty else "Unknown"
+                                    asm_g = str(grp_g["ASM"].dropna().iloc[0]).strip() if "ASM" in grp_g.columns and not grp_g["ASM"].dropna().empty else "Unknown"
+                                    out_g = str(grp_g["Outlet"].dropna().iloc[0]).strip() if "Outlet" in grp_g.columns and not grp_g["Outlet"].dropna().empty else "Unknown"
+                                    meta_lookup[fk_g] = {
+                                        "Segment": seg_g, "GM": "", "SM": sm_g or "Unknown",
+                                        "ASM": asm_g or "Unknown", "OUTLET": out_g or "Unknown",
+                                        "STATUS": "Active", "FSC": grp_g["FSC_Disp"].iloc[0]
+                                    }
+                                ret_c = "Retail Type (New/Demo)" if "Retail Type (New/Demo)" in tmp_o.columns else None
+                                if ret_c:
+                                    r_up = tmp_o[ret_c].fillna("").astype(str).str.strip().str.upper()
+                                    pure_m = (~r_up.str.contains("DEMO", na=False)) & (~r_up.str.contains("CO-DEALER|CO DEALER|CODEALER", na=False, regex=True))
+                                    tmp_pure = tmp_o[pure_m].copy()
+                                else:
+                                    tmp_pure = tmp_o.copy()
+                                tmp_pure["Month_Lbl"] = tmp_pure["Invoice Date"].dt.strftime("%b-%Y")
+                                for (m_l, fk_c), cnt_v in tmp_pure.groupby(["Month_Lbl", "FSC_Key"]).size().items():
+                                    ach_lookup[(str(m_l).strip(), str(fk_c).strip())] = int(cnt_v)
+                                if "Month Wise FSC Target" in tmp_o.columns:
+                                    tmp_o["Month Wise FSC Target"] = pd.to_numeric(tmp_o["Month Wise FSC Target"], errors="coerce").fillna(0.0)
+                                    tmp_o["Month_Lbl"] = tmp_o["Invoice Date"].dt.strftime("%b-%Y")
+                                    for (m_l, fk_c), t_mx in tmp_o.groupby(["Month_Lbl", "FSC_Key"])["Month Wise FSC Target"].max().items():
+                                        if float(t_mx) > 0:
+                                            one_tgt_lookup[(str(m_l).strip(), str(fk_c).strip())] = float(t_mx)
+                    tgt_records = {}
+                    if os.path.exists(PERF_STORE_FILE):
+                        try:
+                            with open(PERF_STORE_FILE, "r", encoding="utf-8") as fs:
+                                st_obj = json.load(fs)
+                            fy_st_entries = st_obj.get(fy_label, {}).get("entries", []) if isinstance(st_obj, dict) else []
+                            for er in fy_st_entries:
+                                f_d = _perf_apply_fsc_rename(er.get("FSC", ""), renames_map)
+                                fk = f_d.upper().strip()
+                                m_l = _perf_norm_month_str(er.get("Month"), fy_yr)
+                                if not fk or not m_l or fk in deleted_set:
+                                    continue
+                                m_base = meta_lookup.get(fk, {})
+                                out_v = str(er.get("OUTLET") or m_base.get("OUTLET") or "Unknown").strip() or "Unknown"
+                                tgt_records[(m_l, fk)] = {
+                                    "Month": m_l, "Segment": _perf_norm_seg(er.get("Segment") or m_base.get("Segment") or "PV"),
+                                    "GM": str(er.get("GM") or "").strip(), "SM": str(er.get("SM") or m_base.get("SM") or "Unknown").strip() or "Unknown",
+                                    "ASM": str(er.get("ASM") or m_base.get("ASM") or "Unknown").strip() or "Unknown",
+                                    "FSC": m_base.get("FSC") or f_d, "OUTLET": out_v,
+                                    "STATUS": str(er.get("STATUS") or m_base.get("STATUS") or "Active").strip() or "Active",
+                                    "TGT": float(pd.to_numeric(er.get("TGT", 0.0), errors="coerce") or 0.0)
+                                }
+                        except Exception:
+                            pass
+                    if os.path.exists(PERF_HUB_DB_FILE):
+                        try:
+                            with open(PERF_HUB_DB_FILE, "r", encoding="utf-8") as fb:
+                                b_obj = json.load(fb)
+                            f_fy_d = b_obj.get("fsc_fy_data", {}).get(fy_label, {}) if isinstance(b_obj, dict) else {}
+                            if isinstance(f_fy_d, dict):
+                                for fk_raw, f_rec in f_fy_d.items():
+                                    f_d = _perf_apply_fsc_rename(f_rec.get("FSC", fk_raw), renames_map)
+                                    fk = f_d.upper().strip()
+                                    if not fk or fk in deleted_set:
+                                        continue
+                                    m_base = meta_lookup.get(fk, {})
+                                    for idx_m, m_c in enumerate(PERF_FY_MONTHS):
+                                        m_l = fy_m_labels[idx_m]
+                                        t_v = float(pd.to_numeric(f_rec.get(f"{m_c}_TGT", 0.0), errors="coerce") or 0.0)
+                                        if (m_l, fk) not in tgt_records and t_v > 0:
+                                            out_v = str(f_rec.get("OUTLET") or f_rec.get("Outlet") or m_base.get("OUTLET") or "Unknown").strip() or "Unknown"
+                                            tgt_records[(m_l, fk)] = {
+                                                "Month": m_l, "Segment": _perf_norm_seg(f_rec.get("Segment") or m_base.get("Segment") or "PV"),
+                                                "GM": str(f_rec.get("GM") or "").strip(), "SM": str(f_rec.get("SM") or m_base.get("SM") or "Unknown").strip() or "Unknown",
+                                                "ASM": str(f_rec.get("ASM") or m_base.get("ASM") or "Unknown").strip() or "Unknown",
+                                                "FSC": m_base.get("FSC") or f_d, "OUTLET": out_v,
+                                                "STATUS": str(f_rec.get("STATUS") or m_base.get("STATUS") or "Active").strip() or "Active",
+                                                "TGT": t_v
+                                            }
+                        except Exception:
+                            pass
+                    all_pairs = set(tgt_records.keys()) | set(ach_lookup.keys()) | set(one_tgt_lookup.keys())
+                    rows_out = []
+                    for (m_l, fk) in sorted(all_pairs, key=lambda x: (fy_m_labels.index(x[0]) if x[0] in fy_m_labels else 99, x[1])):
+                        if fk in deleted_set:
+                            continue
+                        m_base = meta_lookup.get(fk, {})
+                        rec = tgt_records.get((m_l, fk)) or {
+                            "Month": m_l, "Segment": m_base.get("Segment", "PV"), "GM": m_base.get("GM", ""),
+                            "SM": m_base.get("SM", "Unknown"), "ASM": m_base.get("ASM", "Unknown"),
+                            "FSC": m_base.get("FSC", fk.title()), "OUTLET": m_base.get("OUTLET", "Unknown"),
+                            "STATUS": m_base.get("STATUS", "Active"), "TGT": float(one_tgt_lookup.get((m_l, fk), 0.0))
+                        }
+                        ach_v = int(ach_lookup.get((m_l, fk), 0))
+                        tgt_v = float(rec.get("TGT", 0.0) or 0.0)
+                        rows_out.append({
+                            "Month": rec["Month"], "Segment": rec["Segment"], "GM": rec["GM"],
+                            "SM": rec["SM"], "ASM": rec["ASM"], "FSC": rec["FSC"],
+                            "OUTLET": rec["OUTLET"], "STATUS": rec["STATUS"],
+                            "TGT": tgt_v, "ACH": float(ach_v), "Variance": float(ach_v) - tgt_v,
+                            "Achv_%": (float(ach_v) / tgt_v * 100.0) if tgt_v > 0 else 0.0
+                        })
+                    if not rows_out:
+                        return pd.DataFrame(columns=["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "Variance", "Achv_%"])
+                    return pd.DataFrame(rows_out)
+
+                renames_map_p, deleted_set_p = _perf_load_renames_and_deleted()
+                p_base = df.copy()
+                p_base["FSC_Clean"] = p_base["Sales Consultant Name"].fillna("Unknown").astype(str).str.strip().apply(lambda x: _perf_apply_fsc_rename(x, renames_map_p)) if "Sales Consultant Name" in p_base.columns else "Unknown"
+                p_base["FSC"] = p_base["FSC_Clean"]
+                p_base["Segment_Clean"] = p_base["Segment"].fillna("PV").astype(str).str.strip().apply(_perf_norm_seg) if "Segment" in p_base.columns else "PV"
+                for h_col in ["SM", "ASM", "Outlet"]:
+                    if h_col not in p_base.columns:
+                        p_base[h_col] = "Unknown"
+                    p_base[h_col] = p_base[h_col].fillna("Unknown").astype(str).str.strip().replace({"": "Unknown", "nan": "Unknown", "None": "Unknown"})
+                p_base["OUTLET"] = p_base["Outlet"]
+                p_base["Month_Lbl"] = p_base["Invoice Date"].dt.strftime("%b-%Y") if "Invoice Date" in p_base.columns else "Unknown"
+
+                if "FINANCE IN/OUT" in p_base.columns:
+                    fin_u = p_base["FINANCE IN/OUT"].fillna("").astype(str).str.strip().str.upper()
+                    p_base["Fin_InHouse"] = (fin_u == "IN HOUSE").astype(int)
+                    p_base["Fin_OutHouse"] = (fin_u == "OUT HOUSE").astype(int)
+                    p_base["Fin_Valid"] = (~fin_u.isin(["OWN FUNDS", "LEASE", "", "NAN", "NONE"])).astype(int)
                 else:
-                    st.warning(f"Category '{profile_type}' not available in the database.")
-                    
-            with sub_p2:
-                st.markdown("### 🛡️ Margin Leakage & Profit Saver Radar")
-                st.write("This section explicitly highlights where your Dealership is losing money from its own pocket due to high **Internal Discounts** or selling at a Loss.")
-                
-                leak_df = df.copy()
-                
-                oem_cols = ["OEM - RETAIL SCHEME", "OEM - CORPORATE SCHEME", "OEM - EXCHANGE SCHEME", "OEM - SPECIAL SCHEME", "OEM - WHOLESALE SUPPORT", "OEM - LOYALTY BONUS", "OEM - OTHERS"]
-                avail_oem = [c for c in oem_cols if c in leak_df.columns]
-                if avail_oem:
-                    leak_df['CALC_OEM'] = leak_df[avail_oem].sum(axis=1)
-                    leak_df['TOTAL OEM DISCOUNTS'] = np.where(leak_df.get('TOTAL OEM DISCOUNTS', 0) > 0, leak_df.get('TOTAL OEM DISCOUNTS', 0), leak_df['CALC_OEM'])
-                else:
-                    if 'TOTAL OEM DISCOUNTS' not in leak_df.columns: leak_df['TOTAL OEM DISCOUNTS'] = 0
+                    p_base["Fin_InHouse"] = p_base["Fin_OutHouse"] = p_base["Fin_Valid"] = 0
 
-                int_cols = ["INTERNAL - RETAIL SCHEME", "INTERNAL - CORPORATE SCHEME", "INTERNAL - EXCHANGE SUPPORT", "INTERNAL - Accessories Discount", "INTERNAL - Dealer Cash Discount", "INTERNAL - Employee Discount", "INTERNAL - Referral Bonus", "INTERNAL - EW Scheme", "INTERNAL - Depreciation", "INTERNAL - Other discounts", "INTERNAL - Additional Special discount", "INTERNAL - Loyalty Scheme"]
-                avail_int = [c for c in int_cols if c in leak_df.columns]
-                if avail_int:
-                    leak_df['CALC_INT'] = leak_df[avail_int].sum(axis=1)
-                    leak_df['TOTAL INTERNAL NET DISCOUNTS'] = np.where(leak_df.get('TOTAL INTERNAL NET DISCOUNTS', 0) > 0, leak_df.get('TOTAL INTERNAL NET DISCOUNTS', 0), leak_df['CALC_INT'])
+                if "INSURANCE IN/OUT" in p_base.columns:
+                    ins_u = p_base["INSURANCE IN/OUT"].fillna("").astype(str).str.strip().str.upper()
+                    p_base["Ins_InHouse"] = (ins_u == "IN HOUSE").astype(int)
+                    p_base["Ins_OutHouse"] = (ins_u == "OUT HOUSE").astype(int)
                 else:
-                    if 'TOTAL INTERNAL NET DISCOUNTS' not in leak_df.columns: leak_df['TOTAL INTERNAL NET DISCOUNTS'] = 0
+                    p_base["Ins_InHouse"] = p_base["Ins_OutHouse"] = 0
 
-                leak_df['Total_OEM_Discount'] = leak_df['TOTAL OEM DISCOUNTS'].fillna(0)
-                leak_df['Total_Int_Discount'] = leak_df['TOTAL INTERNAL NET DISCOUNTS'].fillna(0)
-                leak_df['Total_Given_Discount'] = leak_df['Total_OEM_Discount'] + leak_df['Total_Int_Discount']
-                
-                tot_exp_gross = leak_df['Expected Final Margin'].sum() if 'Expected Final Margin' in leak_df.columns else 0
-                tot_int_leak = leak_df['Total_Int_Discount'].sum()
-                tot_net = leak_df['FINAL MARGIN'].sum() if 'FINAL MARGIN' in leak_df.columns else 0
-                
-                leak_html = f"""
-                <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
-                    <div style="flex: 1; min-width: 250px; background-color: #ffffff; padding: 20px; border-radius: 10px; border-left: 5px solid #3b82f6; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-                        <p style="margin: 0; color: #6b7280; font-size: 15px; font-weight: 600;">🔵 Total Expected Margin</p>
-                        <h3 style="margin: 10px 0 0 0; color: #1f2937; font-size: 28px;">₹ {format_lakhs(tot_exp_gross)}</h3>
+                for num_c, def_val in [
+                    ("Sale Invoice Amount With GST", 0.0), ("Sale Invoice Amount Basic Value", 0.0),
+                    ("Purchase Basic Value", 0.0), ("Expected Final Margin", 0.0), ("MARGIN", 0.0),
+                    ("FINAL MARGIN", 0.0), ("TOTAL OEM DISCOUNTS", 0.0), ("TOTAL RECEIVED OEM NET DISCOUNTS", 0.0),
+                    ("TOTAL INTERNAL NET DISCOUNTS", 0.0), ("Finance Payout receivable", 0.0)
+                ]:
+                    if num_c not in p_base.columns:
+                        p_base[num_c] = def_val
+                    p_base[num_c] = pd.to_numeric(p_base[num_c], errors="coerce").fillna(def_val)
+
+                with st.expander("🔍 Advanced Performance & Profitability Filters (FY, Month, Segment, SM, ASM, Outlet, Consultant)", expanded=True):
+                    pf1, pf2, pf3, pf4 = st.columns(4)
+                    with pf1:
+                        sel_perf_fy = st.selectbox("📅 Financial Year (For FSC Tgt vs Achv):", PERF_FYS, index=3, key="perf_fy_sel")
+                        avail_p_months = sorted(p_base["Month_Lbl"].dropna().unique().tolist())
+                        sel_p_months = st.multiselect("📆 Month(s):", avail_p_months, default=[], key="perf_m_sel")
+                    with pf2:
+                        sel_p_segs = st.multiselect("🚗 Segment:", sorted(p_base["Segment_Clean"].dropna().unique().tolist()), default=[], key="perf_seg_sel")
+                        sel_p_outs = st.multiselect("🏢 Outlet:", sorted(p_base["Outlet"].dropna().unique().tolist()), default=[], key="perf_out_sel")
+                    with pf3:
+                        sel_p_sms = st.multiselect("🕴️ Sales Manager (SM):", sorted(p_base["SM"].dropna().unique().tolist()), default=[], key="perf_sm_sel")
+                        sel_p_asms = st.multiselect("👔 Assistant Sales Manager (ASM):", sorted(p_base["ASM"].dropna().unique().tolist()), default=[], key="perf_asm_sel")
+                    with pf4:
+                        sel_p_fscs = st.multiselect("👨‍💼 Sales Consultant (FSC):", sorted(p_base["FSC_Clean"].dropna().unique().tolist()), default=[], key="perf_fsc_sel")
+                        rank_by_metric = st.selectbox("🏅 Rank / Sort Leaderboard By:", [
+                            "Pure Retail ACH (ONE REPORT)", "Total Sales Units (Invoice)", "Final Net Margin (₹)",
+                            "Avg Net Margin / Car (₹)", "Achievement % vs Target", "Finance In-House Count", "Insurance In-House Count"
+                        ], key="perf_rank_metric")
+
+                p_filt = p_base.copy()
+                if sel_p_months: p_filt = p_filt[p_filt["Month_Lbl"].isin(sel_p_months)]
+                if sel_p_segs: p_filt = p_filt[p_filt["Segment_Clean"].isin(sel_p_segs)]
+                if sel_p_outs: p_filt = p_filt[p_filt["Outlet"].isin(sel_p_outs)]
+                if sel_p_sms: p_filt = p_filt[p_filt["SM"].isin(sel_p_sms)]
+                if sel_p_asms: p_filt = p_filt[p_filt["ASM"].isin(sel_p_asms)]
+                if sel_p_fscs: p_filt = p_filt[p_filt["FSC_Clean"].isin(sel_p_fscs)]
+
+                fsc_ta_df = _perf_build_fsc_tgt_ach_df(sel_perf_fy, p_base)
+                if not fsc_ta_df.empty:
+                    if sel_p_months: fsc_ta_df = fsc_ta_df[fsc_ta_df["Month"].isin(sel_p_months)]
+                    if sel_p_segs: fsc_ta_df = fsc_ta_df[fsc_ta_df["Segment"].isin(sel_p_segs)]
+                    if sel_p_outs: fsc_ta_df = fsc_ta_df[fsc_ta_df["OUTLET"].isin(sel_p_outs)]
+                    if sel_p_sms: fsc_ta_df = fsc_ta_df[fsc_ta_df["SM"].isin(sel_p_sms)]
+                    if sel_p_asms: fsc_ta_df = fsc_ta_df[fsc_ta_df["ASM"].isin(sel_p_asms)]
+                    if sel_p_fscs: fsc_ta_df = fsc_ta_df[fsc_ta_df["FSC"].isin(sel_p_fscs)]
+
+                tot_ta_tgt = float(fsc_ta_df["TGT"].sum()) if not fsc_ta_df.empty else 0.0
+                tot_ta_ach = float(fsc_ta_df["ACH"].sum()) if not fsc_ta_df.empty else 0.0
+                tot_ta_pct = (tot_ta_ach / tot_ta_tgt * 100.0) if tot_ta_tgt > 0 else 0.0
+                tot_p_units = len(p_filt)
+                tot_p_exp_mgn = float(p_filt["Expected Final Margin"].sum())
+                tot_p_net_mgn = float(p_filt["FINAL MARGIN"].sum())
+                avg_p_net_mgn = (tot_p_net_mgn / tot_p_units) if tot_p_units > 0 else 0.0
+                tot_p_int_dsc = float(p_filt["TOTAL INTERNAL NET DISCOUNTS"].sum())
+                fin_ih_cnt = int(p_filt["Fin_InHouse"].sum())
+                fin_oh_cnt = int(p_filt["Fin_OutHouse"].sum())
+                fin_val_tot = int(p_filt["Fin_Valid"].sum())
+                fin_ih_pct = (fin_ih_cnt / fin_val_tot * 100.0) if fin_val_tot > 0 else 0.0
+                ins_ih_cnt = int(p_filt["Ins_InHouse"].sum())
+                ins_oh_cnt = int(p_filt["Ins_OutHouse"].sum())
+                ins_tot_cnt = ins_ih_cnt + ins_oh_cnt
+                ins_ih_pct = (ins_ih_cnt / ins_tot_cnt * 100.0) if ins_tot_cnt > 0 else 0.0
+
+                st.markdown(f"""
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:12px; margin:10px 0 16px 0;">
+                    <div style="background:#ffffff; padding:14px; border-radius:10px; border-left:4px solid #1E3A8A; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#64748b; font-weight:700;">🎯 FSC TGT vs PURE ACH</div>
+                        <div style="font-size:20px; font-weight:800; color:#0f172a;">{format_lakhs(tot_ta_ach)} / {format_lakhs(tot_ta_tgt)}</div>
+                        <div style="font-size:11px; color:#1d4ed8; font-weight:700;">Achv: {tot_ta_pct:.1f}% (ONE REPORT)</div>
                     </div>
-                    <div style="flex: 1; min-width: 250px; background-color: #fef2f2; padding: 20px; border-radius: 10px; border-left: 5px solid #ef4444; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-                        <p style="margin: 0; color: #991b1b; font-size: 15px; font-weight: 600;">🔴 Total INTERNAL Discounts (Direct Loss)</p>
-                        <h3 style="margin: 10px 0 0 0; color: #7f1d1d; font-size: 28px;">₹ {format_lakhs(tot_int_leak)}</h3>
+                    <div style="background:#f0fdf4; padding:14px; border-radius:10px; border-left:4px solid #16a34a; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#166534; font-weight:700;">💵 ACTUAL NET MARGIN</div>
+                        <div style="font-size:20px; font-weight:800; color:#14532d;">₹ {format_lakhs(tot_p_net_mgn)}</div>
+                        <div style="font-size:11px; color:#15803d;">Avg/Car: ₹ {format_lakhs(avg_p_net_mgn)} ({tot_p_units} cars)</div>
                     </div>
-                    <div style="flex: 1; min-width: 250px; background-color: #f0fdf4; padding: 20px; border-radius: 10px; border-left: 5px solid #10b981; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-                        <p style="margin: 0; color: #166534; font-size: 15px; font-weight: 600;">🟢 Total Net Margin Retained</p>
-                        <h3 style="margin: 10px 0 0 0; color: #14532d; font-size: 28px;">₹ {format_lakhs(tot_net)}</h3>
+                    <div style="background:#eff6ff; padding:14px; border-radius:10px; border-left:4px solid #2563eb; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#1e40af; font-weight:700;">🏦 FINANCE (IN / OUT)</div>
+                        <div style="font-size:20px; font-weight:800; color:#1e3a8a;">IN: {format_lakhs(fin_ih_cnt)} ({fin_ih_pct:.1f}%)</div>
+                        <div style="font-size:11px; color:#3b82f6;">Out-House: {format_lakhs(fin_oh_cnt)}</div>
+                    </div>
+                    <div style="background:#faf5ff; padding:14px; border-radius:10px; border-left:4px solid #7c3aed; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#5b21b6; font-weight:700;">🛡️ INSURANCE (IN / OUT)</div>
+                        <div style="font-size:20px; font-weight:800; color:#4c1d95;">IN: {format_lakhs(ins_ih_cnt)} ({ins_ih_pct:.1f}%)</div>
+                        <div style="font-size:11px; color:#7c3aed;">Out-House: {format_lakhs(ins_oh_cnt)}</div>
+                    </div>
+                    <div style="background:#fff1f2; padding:14px; border-radius:10px; border-left:4px solid #e11d48; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#be123c; font-weight:700;">🔴 INTERNAL DISCOUNT</div>
+                        <div style="font-size:20px; font-weight:800; color:#881337;">₹ {format_lakhs(tot_p_int_dsc)}</div>
+                        <div style="font-size:11px; color:#9f1239;">Exp Mgn: ₹ {format_lakhs(tot_p_exp_mgn)}</div>
                     </div>
                 </div>
-                """
-                st.markdown(leak_html, unsafe_allow_html=True)
-                st.markdown("---")
-                
-                l_c1, l_c2 = st.columns(2)
-                with l_c1:
-                    if 'Sales Consultant Name' in leak_df.columns:
-                        cons_leak = leak_df.groupby('Sales Consultant Name')['Total_Int_Discount'].sum().reset_index().sort_values('Total_Int_Discount', ascending=False).head(10)
-                        fig_cons = px.bar(cons_leak, x='Sales Consultant Name', y='Total_Int_Discount', title="🚨 Top 10 Consultants giving Highest Internal Discounts", text_auto=True, color='Total_Int_Discount', color_continuous_scale='Reds')
-                        st.plotly_chart(fig_cons, use_container_width=True)
-                with l_c2:
-                    if 'Model' in leak_df.columns:
-                        mod_leak = leak_df.groupby('Model')['Total_Int_Discount'].mean().reset_index().sort_values('Total_Int_Discount', ascending=False).head(10)
-                        fig_mod = px.bar(mod_leak, x='Total_Int_Discount', y='Model', orientation='h', title="Top 10 Models by Average Internal Discount", text_auto=True, color='Total_Int_Discount', color_continuous_scale='Oranges')
-                        fig_mod.update_layout(yaxis={'categoryorder':'total ascending'})
-                        st.plotly_chart(fig_mod, use_container_width=True)
-                
-                inv_no_col = 'Invoice No.' if 'Invoice No.' in leak_df.columns else ('Invoice No' if 'Invoice No' in leak_df.columns else None)
-                
-                st.markdown("### 🚫 RED ALERT: Zero or Negative Margin Vehicles")
-                st.write("These vehicles were sold without any profit or at a direct loss to the dealership.")
-                if 'FINAL MARGIN' in leak_df.columns:
-                    neg_margin_df = leak_df[leak_df['FINAL MARGIN'] <= 0].sort_values('FINAL MARGIN')
-                    if not neg_margin_df.empty:
-                        st.error(f"Found {len(neg_margin_df)} vehicles sold with Zero or Negative Final Margin!")
-                        
-                        cols_to_check = ['Invoice Date', inv_no_col, 'Customer Name', 'Chassis No.', 'Outlet', 'Sales Consultant Name', 'Model', 'Expected Final Margin', 'Total_Int_Discount', 'FINAL MARGIN']
-                        alert_cols = [c for c in cols_to_check if c and c in neg_margin_df.columns]
-                        
-                        if 'Invoice Date' in neg_margin_df.columns:
-                            neg_margin_df['Invoice Date'] = neg_margin_df['Invoice Date'].dt.strftime('%d-%m-%Y')
-                            
-                        st.dataframe(neg_margin_df[alert_cols].style.format({
-                            'Expected Final Margin': lambda x: f"₹ {format_lakhs(x)}",
-                            'Total_Int_Discount': lambda x: f"₹ {format_lakhs(x)}",
-                            'FINAL MARGIN': lambda x: f"₹ {format_lakhs(x)}"
-                        }).applymap(lambda x: 'background-color: #7f1d1d; color: white; font-weight:bold' if isinstance(x, (int, float)) and x <= 0 else '', subset=['FINAL MARGIN']), use_container_width=True)
+                """, unsafe_allow_html=True)
+
+                def _build_scorecard_table(grp_cols_list, ta_df_in, sales_df_in):
+                    s_work = sales_df_in.copy() if sales_df_in is not None else pd.DataFrame()
+                    t_work = ta_df_in.copy() if ta_df_in is not None else pd.DataFrame()
+                    alias_pairs = [("FSC", "FSC_Clean"), ("FSC_Clean", "FSC"), ("OUTLET", "Outlet"), ("Outlet", "OUTLET"), ("Segment_Clean", "Segment"), ("Segment", "Segment_Clean")]
+                    for col_req in grp_cols_list:
+                        if not s_work.empty and col_req not in s_work.columns:
+                            for a_src, a_dst in alias_pairs:
+                                if col_req == a_src and a_dst in s_work.columns:
+                                    s_work[col_req] = s_work[a_dst]
+                                    break
+                            if col_req not in s_work.columns:
+                                s_work[col_req] = "Unknown"
+                        if not t_work.empty and col_req not in t_work.columns:
+                            for a_src, a_dst in alias_pairs:
+                                if col_req == a_src and a_dst in t_work.columns:
+                                    t_work[col_req] = t_work[a_dst]
+                                    break
+                            if col_req not in t_work.columns:
+                                t_work[col_req] = "Unknown"
+
+                    if not s_work.empty:
+                        for gc_s in grp_cols_list:
+                            s_work[gc_s] = s_work[gc_s].fillna("Unknown").astype(str).str.strip().replace({"": "Unknown", "nan": "Unknown"})
+                        s_grp = s_work.groupby(grp_cols_list, as_index=False).agg(
+                            Sales_Units=("Chassis No.", "count"), Revenue_GST=("Sale Invoice Amount With GST", "sum"),
+                            Expected_Margin=("Expected Final Margin", "sum"), Base_Margin=("MARGIN", "sum"),
+                            Final_Net_Margin=("FINAL MARGIN", "sum"), OEM_Disc=("TOTAL OEM DISCOUNTS", "sum"),
+                            Int_Disc=("TOTAL INTERNAL NET DISCOUNTS", "sum"), Fin_In=("Fin_InHouse", "sum"),
+                            Fin_Out=("Fin_OutHouse", "sum"), Fin_Valid_Cnt=("Fin_Valid", "sum"),
+                            Ins_In=("Ins_InHouse", "sum"), Ins_Out=("Ins_OutHouse", "sum")
+                        )
                     else:
-                        st.success("Great! No vehicles were sold at a loss in the selected date range.")
+                        s_grp = pd.DataFrame(columns=grp_cols_list + ["Sales_Units", "Revenue_GST", "Expected_Margin", "Base_Margin", "Final_Net_Margin", "OEM_Disc", "Int_Disc", "Fin_In", "Fin_Out", "Fin_Valid_Cnt", "Ins_In", "Ins_Out"])
 
-                st.markdown("---")
-                st.markdown("### 🔍 Top 50 High-Leakage Vehicles (By Internal Discount)")
-                top_leak = leak_df.sort_values('Total_Int_Discount', ascending=False).head(50)
-                
-                if 'Invoice Date' in top_leak.columns:
-                    top_leak['Invoice Date'] = top_leak['Invoice Date'].dt.strftime('%d-%m-%Y')
-                    
-                leak_disp_cols_check = ['Invoice Date', inv_no_col, 'Customer Name', 'Chassis No.', 'Outlet', 'Sales Consultant Name', 'Model', 'Expected Final Margin', 'Total_Int_Discount', 'FINAL MARGIN']
-                leak_disp_cols = [c for c in leak_disp_cols_check if c and c in top_leak.columns]
-                
-                st.dataframe(top_leak[leak_disp_cols].style.format({
-                    'Expected Final Margin': lambda x: f"₹ {format_lakhs(x)}",
-                    'Total_Int_Discount': lambda x: f"₹ {format_lakhs(x)}",
-                    'FINAL MARGIN': lambda x: f"₹ {format_lakhs(x)}"
-                }).applymap(lambda x: 'background-color: #fee2e2; color: #991b1b; font-weight:bold' if isinstance(x, (int, float)) and x > 0 else '', subset=['Total_Int_Discount']), use_container_width=True)
+                    if not t_work.empty:
+                        for gc_t in grp_cols_list:
+                            t_work[gc_t] = t_work[gc_t].fillna("Unknown").astype(str).str.strip().replace({"": "Unknown", "nan": "Unknown"})
+                        ta_grp = t_work.groupby(grp_cols_list, as_index=False)[["TGT", "ACH"]].sum()
+                        merged_sc = pd.merge(ta_grp, s_grp, on=grp_cols_list, how="outer")
+                    else:
+                        merged_sc = s_grp.copy()
+                        if "TGT" not in merged_sc.columns: merged_sc["TGT"] = 0.0
+                        if "ACH" not in merged_sc.columns: merged_sc["ACH"] = 0.0
 
-# ==========================================
+                    for gc_i in grp_cols_list:
+                        if gc_i not in merged_sc.columns: merged_sc[gc_i] = "Unknown"
+                        merged_sc[gc_i] = merged_sc[gc_i].fillna("Unknown").astype(str)
+                    for num_k in ["TGT", "ACH", "Sales_Units", "Revenue_GST", "Expected_Margin", "Base_Margin", "Final_Net_Margin", "OEM_Disc", "Int_Disc", "Fin_In", "Fin_Out", "Fin_Valid_Cnt", "Ins_In", "Ins_Out"]:
+                        if num_k not in merged_sc.columns: merged_sc[num_k] = 0.0
+                        merged_sc[num_k] = pd.to_numeric(merged_sc[num_k], errors="coerce").fillna(0.0)
+                    merged_sc["Variance"] = merged_sc["ACH"] - merged_sc["TGT"]
+                    merged_sc["Achv_%"] = np.where(merged_sc["TGT"] > 0, (merged_sc["ACH"] / merged_sc["TGT"]) * 100.0, 0.0)
+                    merged_sc["Avg_Margin_Car"] = np.where(merged_sc["Sales_Units"] > 0, merged_sc["Final_Net_Margin"] / merged_sc["Sales_Units"], 0.0)
+                    merged_sc["Avg_Int_Disc_Car"] = np.where(merged_sc["Sales_Units"] > 0, merged_sc["Int_Disc"] / merged_sc["Sales_Units"], 0.0)
+                    ins_denom = merged_sc["Ins_In"] + merged_sc["Ins_Out"]
+                    merged_sc["Fin_In_%"] = np.where(merged_sc["Fin_Valid_Cnt"] > 0, merged_sc["Fin_In"] / merged_sc["Fin_Valid_Cnt"] * 100.0, 0.0)
+                    merged_sc["Ins_In_%"] = np.where(ins_denom > 0, merged_sc["Ins_In"] / ins_denom * 100.0, 0.0)
+                    sort_col_map = {
+                        "Pure Retail ACH (ONE REPORT)": "ACH", "Total Sales Units (Invoice)": "Sales_Units",
+                        "Final Net Margin (₹)": "Final_Net_Margin", "Avg Net Margin / Car (₹)": "Avg_Margin_Car",
+                        "Achievement % vs Target": "Achv_%", "Finance In-House Count": "Fin_In",
+                        "Insurance In-House Count": "Ins_In"
+                    }
+                    s_col = sort_col_map.get(rank_by_metric, "ACH")
+                    merged_sc = merged_sc.sort_values([s_col, "Final_Net_Margin", "ACH"], ascending=[False, False, False]).reset_index(drop=True)
+                    merged_sc.insert(0, "Rank", range(1, len(merged_sc) + 1))
+                    gt_d = {c: "" for c in ["Rank"] + grp_cols_list}
+                    gt_d["Rank"] = "TOTAL"
+                    gt_d[grp_cols_list[0]] = "GRAND TOTAL"
+                    for sc_n in ["TGT", "ACH", "Variance", "Sales_Units", "Revenue_GST", "Expected_Margin", "Base_Margin", "Final_Net_Margin", "OEM_Disc", "Int_Disc", "Fin_In", "Fin_Out", "Fin_Valid_Cnt", "Ins_In", "Ins_Out"]:
+                        gt_d[sc_n] = merged_sc[sc_n].sum()
+                    gt_d["Achv_%"] = (gt_d["ACH"] / gt_d["TGT"] * 100.0) if gt_d["TGT"] > 0 else 0.0
+                    gt_d["Avg_Margin_Car"] = (gt_d["Final_Net_Margin"] / gt_d["Sales_Units"]) if gt_d["Sales_Units"] > 0 else 0.0
+                    gt_d["Avg_Int_Disc_Car"] = (gt_d["Int_Disc"] / gt_d["Sales_Units"]) if gt_d["Sales_Units"] > 0 else 0.0
+                    gt_d["Fin_In_%"] = (gt_d["Fin_In"] / gt_d["Fin_Valid_Cnt"] * 100.0) if gt_d["Fin_Valid_Cnt"] > 0 else 0.0
+                    gt_d["Ins_In_%"] = (gt_d["Ins_In"] / (gt_d["Ins_In"] + gt_d["Ins_Out"]) * 100.0) if (gt_d["Ins_In"] + gt_d["Ins_Out"]) > 0 else 0.0
+                    return pd.concat([merged_sc, pd.DataFrame([gt_d])], ignore_index=True)
+
+                ptab1, ptab2, ptab3, ptab4 = st.tabs([
+                    "🏆 1. Rankings, Targets vs ACH & F&I Scorecard",
+                    "🌍 2. 360° Deep-Dive Profile (FSC / ASM / SM / Outlet / Segment)",
+                    "📈 3. Month-on-Month Trend & Finance/Insurance",
+                    "🛡️ 4. Margin Leakage & Loss Radar"
+                ])
+
+                with ptab1:
+                    st.subheader("🏆 Team Rankings, Target vs Pure-Retail ACH, Averages & Finance/Insurance Penetration")
+                    sc_level = st.radio("Select Scorecard Level:", ["👨‍💼 FSC Wise", "👔 ASM Wise", "🕴️ SM Wise", "🏢 Outlet Wise", "🚗 Segment Wise"], horizontal=True, key="perf_sc_level_rad")
+                    lvl_col_map = {
+                        "👨‍💼 FSC Wise": ["FSC", "Segment_Clean", "SM", "ASM", "OUTLET"],
+                        "👔 ASM Wise": ["ASM", "Segment_Clean", "SM"],
+                        "🕴️ SM Wise": ["SM", "Segment_Clean"],
+                        "🏢 Outlet Wise": ["OUTLET", "Segment_Clean"],
+                        "🚗 Segment Wise": ["Segment_Clean"]
+                    }
+                    g_cols_sc = lvl_col_map[sc_level]
+                    fsc_ta_mapped = fsc_ta_df.rename(columns={"Segment": "Segment_Clean", "Outlet": "OUTLET"}).copy() if not fsc_ta_df.empty else pd.DataFrame()
+                    sc_table = _build_scorecard_table(g_cols_sc, fsc_ta_mapped, p_filt)
+                    disp_sc_cols = ["Rank"] + g_cols_sc + ["TGT", "ACH", "Variance", "Achv_%", "Sales_Units", "Final_Net_Margin", "Avg_Margin_Car", "Avg_Int_Disc_Car", "Fin_In", "Fin_Out", "Fin_In_%", "Ins_In", "Ins_Out", "Ins_In_%"]
+                    sc_show = sc_table[[c for c in disp_sc_cols if c in sc_table.columns]].copy()
+                    fmt_sc = {
+                        "TGT": "{:.0f}", "ACH": "{:.0f}", "Variance": "{:+.0f}", "Achv_%": "{:.1f}%",
+                        "Sales_Units": "{:.0f}", "Final_Net_Margin": lambda x: f"₹ {format_lakhs(x)}",
+                        "Avg_Margin_Car": lambda x: f"₹ {format_lakhs(x)}", "Avg_Int_Disc_Car": lambda x: f"₹ {format_lakhs(x)}",
+                        "Fin_In": "{:.0f}", "Fin_Out": "{:.0f}", "Fin_In_%": "{:.1f}%",
+                        "Ins_In": "{:.0f}", "Ins_Out": "{:.0f}", "Ins_In_%": "{:.1f}%"
+                    }
+                    st.dataframe(
+                        sc_show.style.apply(lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Rank", "")) == "TOTAL" else "" for _ in r], axis=1).format(fmt_sc),
+                        use_container_width=True, height=520
+                    )
+                    st.download_button(
+                        f"📥 Download {sc_level} Scorecard (Target, ACH, Averages & F&I) (.xlsx)",
+                        data=to_excel(sc_show),
+                        file_name=f"Performance_Scorecard_{sc_level.split()[1]}_{sel_perf_fy.replace(' ', '_')}.xlsx",
+                        type="primary", key="dl_perf_sc_xl"
+                    )
+                    top_chart_df = sc_table[sc_table["Rank"] != "TOTAL"].head(15).copy()
+                    if not top_chart_df.empty:
+                        y_c = "ACH" if "ACH" in rank_by_metric else ("Sales_Units" if "Units" in rank_by_metric else ("Final_Net_Margin" if "Net Margin" in rank_by_metric else ("Avg_Margin_Car" if "Avg" in rank_by_metric else ("Achv_%" if "Achievement" in rank_by_metric else ("Fin_In" if "Finance" in rank_by_metric else "Ins_In")))))
+                        fig_rk = px.bar(top_chart_df, x=g_cols_sc[0], y=y_c, text_auto=True, title=f"🏅 Top 15 {sc_level} by {rank_by_metric}", color=y_c, color_continuous_scale="Blues")
+                        st.plotly_chart(fig_rk, use_container_width=True)
+
+                with ptab2:
+                    st.markdown("### 🌍 360° Individual / Group Deep-Dive Profile (Target vs ACH, Rank, Averages & F&I %)")
+                    dp1, dp2, dp3 = st.columns([1.2, 1.5, 1.3])
+                    with dp1:
+                        prof_cat = st.selectbox("1. Select Profile Category:", ["FSC (Sales Consultant)", "ASM", "SM", "OUTLET", "Segment"], key="perf_360_cat")
+                    cat_col_map = {"FSC (Sales Consultant)": "FSC_Clean", "ASM": "ASM", "SM": "SM", "OUTLET": "Outlet", "Segment": "Segment_Clean"}
+                    p_col = cat_col_map[prof_cat]
+                    ent_options = sorted([x for x in p_filt[p_col].dropna().unique().tolist() if x and x != "Unknown"])
+                    if not ent_options and not fsc_ta_df.empty:
+                        ta_col_alt = "FSC" if p_col == "FSC_Clean" else ("OUTLET" if p_col == "Outlet" else ("Segment" if p_col == "Segment_Clean" else p_col))
+                        if ta_col_alt in fsc_ta_df.columns:
+                            ent_options = sorted([x for x in fsc_ta_df[ta_col_alt].dropna().unique().tolist() if x and x != "Unknown"])
+                    with dp2:
+                        sel_ent = st.selectbox(f"2. Select {prof_cat}:", ent_options if ent_options else ["No Data"], key="perf_360_ent")
+                    if sel_ent and sel_ent != "No Data":
+                        ent_sales = p_filt[p_filt[p_col] == sel_ent].copy()
+                        ta_match_col = "FSC" if p_col == "FSC_Clean" else ("OUTLET" if p_col == "Outlet" else ("Segment" if p_col == "Segment_Clean" else p_col))
+                        ent_ta = fsc_ta_df[fsc_ta_df[ta_match_col] == sel_ent].copy() if (not fsc_ta_df.empty and ta_match_col in fsc_ta_df.columns) else pd.DataFrame()
+                        e_tgt = float(ent_ta["TGT"].sum()) if not ent_ta.empty else 0.0
+                        e_ach = float(ent_ta["ACH"].sum()) if not ent_ta.empty else 0.0
+                        e_ach_pct = (e_ach / e_tgt * 100.0) if e_tgt > 0 else 0.0
+                        e_units = len(ent_sales)
+                        e_net_mgn = float(ent_sales["FINAL MARGIN"].sum())
+                        e_exp_mgn = float(ent_sales["Expected Final Margin"].sum())
+                        e_int_dsc = float(ent_sales["TOTAL INTERNAL NET DISCOUNTS"].sum())
+                        e_avg_mgn = (e_net_mgn / e_units) if e_units > 0 else 0.0
+                        e_avg_dsc = (e_int_dsc / e_units) if e_units > 0 else 0.0
+                        e_fin_ih = int(ent_sales["Fin_InHouse"].sum())
+                        e_fin_oh = int(ent_sales["Fin_OutHouse"].sum())
+                        e_fin_val = int(ent_sales["Fin_Valid"].sum())
+                        e_fin_ih_pct = (e_fin_ih / e_fin_val * 100.0) if e_fin_val > 0 else 0.0
+                        e_fin_oh_pct = (e_fin_oh / e_fin_val * 100.0) if e_fin_val > 0 else 0.0
+                        e_ins_ih = int(ent_sales["Ins_InHouse"].sum())
+                        e_ins_oh = int(ent_sales["Ins_OutHouse"].sum())
+                        e_ins_tot = e_ins_ih + e_ins_oh
+                        e_ins_ih_pct = (e_ins_ih / e_ins_tot * 100.0) if e_ins_tot > 0 else 0.0
+                        e_ins_oh_pct = (e_ins_oh / e_ins_tot * 100.0) if e_ins_tot > 0 else 0.0
+                        peer_units = p_filt.groupby(p_col).size().sort_values(ascending=False)
+                        e_rank = int(list(peer_units.index).index(sel_ent) + 1) if sel_ent in peer_units.index else "-"
+                        e_peer_tot = len(peer_units)
+
+                        with dp3:
+                            st.write("")
+                            ppt_360_html = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>360 Executive Presentation - {sel_ent}</title>
+                            <style>body{{font-family:Segoe UI,Arial,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:24px;}}
+                            .slide{{background:#ffffff;border-radius:12px;padding:28px;margin-bottom:24px;box-shadow:0 4px 14px rgba(0,0,0,0.08);border-top:5px solid #1E3A8A;}}
+                            h1,h2{{color:#1E3A8A;margin-top:0;}} .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:16px 0;}}
+                            .card{{background:#f1f5f9;border-radius:10px;padding:14px;border-left:4px solid #2563eb;}} .val{{font-size:20px;font-weight:800;margin-top:4px;}}
+                            table{{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;}} th,td{{border:1px solid #cbd5e1;padding:8px;text-align:left;}} th{{background:#1E3A8A;color:#fff;}}</style></head><body>
+                            <div class="slide"><h1>Executive 360° Performance & Profitability Presentation</h1>
+                            <p><b>Entity:</b> {sel_ent} ({prof_cat}) | <b>FY:</b> {sel_perf_fy} | <b>Rank:</b> #{e_rank} of {e_peer_tot}</p>
+                            <div class="grid">
+                            <div class="card"><div>Target vs Pure ACH</div><div class="val">{e_ach:.0f} / {e_tgt:.0f} ({e_ach_pct:.1f}%)</div></div>
+                            <div class="card"><div>Final Net Margin & Avg/Car</div><div class="val">₹ {format_lakhs(e_net_mgn)} (Avg: ₹ {format_lakhs(e_avg_mgn)})</div></div>
+                            <div class="card"><div>Finance In-House (Count & %)</div><div class="val">{e_fin_ih} ({e_fin_ih_pct:.1f}%) | Out: {e_fin_oh} ({e_fin_oh_pct:.1f}%)</div></div>
+                            <div class="card"><div>Insurance In-House (Count & %)</div><div class="val">{e_ins_ih} ({e_ins_ih_pct:.1f}%) | Out: {e_ins_oh} ({e_ins_oh_pct:.1f}%)</div></div>
+                            </div></div>
+                            <div class="slide"><h2>Month-wise Target vs ONE REPORT Pure-Retail ACH</h2>
+                            {ent_ta.groupby("Month", as_index=False)[["TGT", "ACH"]].sum().to_html(index=False) if not ent_ta.empty else "<p>No target rows</p>"}</div>
+                            </body></html>"""
+                            st.download_button(
+                                "📊 Download 360° Executive PPT/HTML Presentation",
+                                data=ppt_360_html.encode("utf-8"),
+                                file_name=f"360_Presentation_{sel_ent.replace(' ', '_')}_{sel_perf_fy.replace(' ', '_')}.html",
+                                mime="text/html", type="primary", use_container_width=True, key="dl_360_ppt_html"
+                            )
+
+                        st.markdown(f"""
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:12px; margin:12px 0 16px 0;">
+                            <div style="background:#ffffff; padding:14px; border-radius:10px; border-left:4px solid #1E3A8A; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                                <div style="font-size:11px; color:#64748b; font-weight:700;">🏅 SALES RANK</div>
+                                <div style="font-size:22px; font-weight:800; color:#0f172a;">#{e_rank} <span style="font-size:12px; color:#64748b;">/ {e_peer_tot}</span></div>
+                            </div>
+                            <div style="background:#eff6ff; padding:14px; border-radius:10px; border-left:4px solid #2563eb; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                                <div style="font-size:11px; color:#1e40af; font-weight:700;">🎯 TGT vs PURE ACH</div>
+                                <div style="font-size:20px; font-weight:800; color:#1e3a8a;">{format_lakhs(e_ach)} / {format_lakhs(e_tgt)}</div>
+                                <div style="font-size:11px; color:#1d4ed8;">Achv: {e_ach_pct:.1f}%</div>
+                            </div>
+                            <div style="background:#f0fdf4; padding:14px; border-radius:10px; border-left:4px solid #16a34a; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                                <div style="font-size:11px; color:#166534; font-weight:700;">💵 NET MARGIN & AVG</div>
+                                <div style="font-size:20px; font-weight:800; color:#14532d;">₹ {format_lakhs(e_net_mgn)}</div>
+                                <div style="font-size:11px; color:#15803d;">Avg/Car: ₹ {format_lakhs(e_avg_mgn)} | Avg Disc: ₹ {format_lakhs(e_avg_dsc)}</div>
+                            </div>
+                            <div style="background:#fefce8; padding:14px; border-radius:10px; border-left:4px solid #ca8a04; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                                <div style="font-size:11px; color:#854d0e; font-weight:700;">🏦 FINANCE (IN / OUT)</div>
+                                <div style="font-size:18px; font-weight:800; color:#713f12;">IN: {e_fin_ih} ({e_fin_ih_pct:.1f}%)</div>
+                                <div style="font-size:11px; color:#92400e;">OUT: {e_fin_oh} ({e_fin_oh_pct:.1f}%)</div>
+                            </div>
+                            <div style="background:#faf5ff; padding:14px; border-radius:10px; border-left:4px solid #7c3aed; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                                <div style="font-size:11px; color:#5b21b6; font-weight:700;">🛡️ INSURANCE (IN / OUT)</div>
+                                <div style="font-size:18px; font-weight:800; color:#4c1d95;">IN: {e_ins_ih} ({e_ins_ih_pct:.1f}%)</div>
+                                <div style="font-size:11px; color:#6d28d9;">OUT: {e_ins_oh} ({e_ins_oh_pct:.1f}%)</div>
+                            </div>
+                        </div>
+                        """, unsafe_allow_html=True)
+
+                        p360_c1, p360_c2 = st.columns(2)
+                        with p360_c1:
+                            if not ent_sales.empty and "Model" in ent_sales.columns:
+                                mod_piv_360 = ent_sales.pivot_table(index="Model", values=["Chassis No.", "Fin_InHouse", "Ins_InHouse", "FINAL MARGIN"], aggfunc={"Chassis No.": "count", "Fin_InHouse": "sum", "Ins_InHouse": "sum", "FINAL MARGIN": "sum"}, fill_value=0).reset_index().rename(columns={"Chassis No.": "Units", "Fin_InHouse": "Fin_In", "Ins_InHouse": "Ins_In", "FINAL MARGIN": "Net_Margin"})
+                                mod_piv_360["Fin_In_%"] = np.where(mod_piv_360["Units"] > 0, mod_piv_360["Fin_In"] / mod_piv_360["Units"] * 100.0, 0.0)
+                                mod_piv_360["Ins_In_%"] = np.where(mod_piv_360["Units"] > 0, mod_piv_360["Ins_In"] / mod_piv_360["Units"] * 100.0, 0.0)
+                                st.markdown(f"#### 🧩 Model-Wise Pivot & F&I % for **{sel_ent}**")
+                                st.dataframe(mod_piv_360.style.format({"Units": "{:.0f}", "Fin_In": "{:.0f}", "Fin_In_%": "{:.1f}%", "Ins_In": "{:.0f}", "Ins_In_%": "{:.1f}%", "Net_Margin": lambda x: f"₹ {format_lakhs(x)}"}), use_container_width=True)
+                        with p360_c2:
+                            if not ent_sales.empty and "Month_Lbl" in ent_sales.columns:
+                                m_360_ch = ent_sales.groupby("Month_Lbl", as_index=False).agg(Units=("Chassis No.", "count"), Fin_In=("Fin_InHouse", "sum"), Ins_In=("Ins_InHouse", "sum"))
+                                m_360_ch["Fin_In_%"] = np.where(m_360_ch["Units"] > 0, m_360_ch["Fin_In"] / m_360_ch["Units"] * 100.0, 0.0)
+                                m_360_ch["Ins_In_%"] = np.where(m_360_ch["Units"] > 0, m_360_ch["Ins_In"] / m_360_ch["Units"] * 100.0, 0.0)
+                                st.plotly_chart(px.bar(m_360_ch, x="Month_Lbl", y=["Units", "Fin_In", "Ins_In"], barmode="group", title=f"📊 Month-wise Volume & F&I Trend — {sel_ent}"), use_container_width=True)
+
+                        if not ent_ta.empty:
+                            st.markdown(f"#### 📅 Month-wise Target vs ONE REPORT Pure-Retail ACH for **{sel_ent}**")
+                            m_ta_show = ent_ta.groupby("Month", as_index=False)[["TGT", "ACH"]].sum()
+                            m_ta_show["Variance"] = m_ta_show["ACH"] - m_ta_show["TGT"]
+                            m_ta_show["Achv_%"] = np.where(m_ta_show["TGT"] > 0, m_ta_show["ACH"] / m_ta_show["TGT"] * 100.0, 0.0)
+                            st.dataframe(m_ta_show.style.format({"TGT": "{:.0f}", "ACH": "{:.0f}", "Variance": "{:+.0f}", "Achv_%": "{:.1f}%"}), use_container_width=True)
+                        if not ent_sales.empty:
+                            v_cols_360 = [c for c in ["Invoice Date", "Chassis No.", "Customer Name", "Model", "Segment_Clean", "Outlet", "FINANCE IN/OUT", "INSURANCE IN/OUT", "Expected Final Margin", "TOTAL INTERNAL NET DISCOUNTS", "FINAL MARGIN"] if c in ent_sales.columns]
+                            st.dataframe(ent_sales[v_cols_360], use_container_width=True)
+
+                with ptab3:
+                    st.markdown("### 📈 Advanced Month-on-Month Trend (Target vs Pure ACH, Margins, Averages & F&I %)")
+                    if p_filt.empty and fsc_ta_df.empty:
+                        st.info("ℹ️ No sales or target data available for current filters.")
+                    else:
+                        if not p_filt.empty:
+                            mom_s = p_filt.groupby("Month_Lbl", as_index=False).agg(
+                                Invoice_Units=("Chassis No.", "count"), Expected_Margin=("Expected Final Margin", "sum"),
+                                Final_Net_Margin=("FINAL MARGIN", "sum"), Internal_Discount=("TOTAL INTERNAL NET DISCOUNTS", "sum"),
+                                Fin_InHouse=("Fin_InHouse", "sum"), Fin_OutHouse=("Fin_OutHouse", "sum"), Fin_Valid=("Fin_Valid", "sum"),
+                                Ins_InHouse=("Ins_InHouse", "sum"), Ins_OutHouse=("Ins_OutHouse", "sum")
+                            )
+                        else:
+                            mom_s = pd.DataFrame(columns=["Month_Lbl", "Invoice_Units", "Expected_Margin", "Final_Net_Margin", "Internal_Discount", "Fin_InHouse", "Fin_OutHouse", "Fin_Valid", "Ins_InHouse", "Ins_OutHouse"])
+
+                        if not fsc_ta_df.empty:
+                            mom_ta = fsc_ta_df.groupby("Month", as_index=False)[["TGT", "ACH"]].sum().rename(columns={"Month": "Month_Lbl", "ACH": "Pure_Retail_ACH"})
+                            mom_p = pd.merge(mom_ta, mom_s, on="Month_Lbl", how="outer")
+                        else:
+                            mom_p = mom_s.copy()
+                            mom_p["TGT"] = 0.0
+                            mom_p["Pure_Retail_ACH"] = mom_p.get("Invoice_Units", 0.0)
+
+                        for c_num_m in ["TGT", "Pure_Retail_ACH", "Invoice_Units", "Expected_Margin", "Final_Net_Margin", "Internal_Discount", "Fin_InHouse", "Fin_OutHouse", "Fin_Valid", "Ins_InHouse", "Ins_OutHouse"]:
+                            if c_num_m not in mom_p.columns: mom_p[c_num_m] = 0.0
+                            mom_p[c_num_m] = pd.to_numeric(mom_p[c_num_m], errors="coerce").fillna(0.0)
+
+                        m_order_idx = {m: i for i, m in enumerate(["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"])}
+                        mom_p["_m_ord"] = mom_p["Month_Lbl"].astype(str).str[:3].map(lambda x: m_order_idx.get(x, 99))
+                        mom_p = mom_p.sort_values(["_m_ord", "Month_Lbl"]).drop(columns=["_m_ord"]).reset_index(drop=True)
+
+                        mom_p["Achv_%"] = np.where(mom_p["TGT"] > 0, mom_p["Pure_Retail_ACH"] / mom_p["TGT"] * 100.0, 0.0)
+                        mom_p["Avg_Net_Margin_Car"] = np.where(mom_p["Invoice_Units"] > 0, mom_p["Final_Net_Margin"] / mom_p["Invoice_Units"], 0.0)
+                        mom_p["Fin_In_%"] = np.where(mom_p["Fin_Valid"] > 0, mom_p["Fin_InHouse"] / mom_p["Fin_Valid"] * 100.0, 0.0)
+                        ins_den_m = mom_p["Ins_InHouse"] + mom_p["Ins_OutHouse"]
+                        mom_p["Ins_In_%"] = np.where(ins_den_m > 0, mom_p["Ins_InHouse"] / ins_den_m * 100.0, 0.0)
+
+                        mom_show_cols = ["Month_Lbl", "TGT", "Pure_Retail_ACH", "Achv_%", "Invoice_Units", "Expected_Margin", "Final_Net_Margin", "Avg_Net_Margin_Car", "Internal_Discount", "Fin_InHouse", "Fin_OutHouse", "Fin_In_%", "Ins_InHouse", "Ins_OutHouse", "Ins_In_%"]
+                        mom_show = mom_p[mom_show_cols].copy()
+                        gt_mom = pd.DataFrame([{
+                            "Month_Lbl": "GRAND TOTAL",
+                            "TGT": mom_show["TGT"].sum(),
+                            "Pure_Retail_ACH": mom_show["Pure_Retail_ACH"].sum(),
+                            "Achv_%": (mom_show["Pure_Retail_ACH"].sum() / mom_show["TGT"].sum() * 100.0) if mom_show["TGT"].sum() > 0 else 0.0,
+                            "Invoice_Units": mom_show["Invoice_Units"].sum(),
+                            "Expected_Margin": mom_show["Expected_Margin"].sum(),
+                            "Final_Net_Margin": mom_show["Final_Net_Margin"].sum(),
+                            "Avg_Net_Margin_Car": (mom_show["Final_Net_Margin"].sum() / mom_show["Invoice_Units"].sum()) if mom_show["Invoice_Units"].sum() > 0 else 0.0,
+                            "Internal_Discount": mom_show["Internal_Discount"].sum(),
+                            "Fin_InHouse": mom_show["Fin_InHouse"].sum(),
+                            "Fin_OutHouse": mom_show["Fin_OutHouse"].sum(),
+                            "Fin_In_%": (mom_show["Fin_InHouse"].sum() / mom_p["Fin_Valid"].sum() * 100.0) if mom_p["Fin_Valid"].sum() > 0 else 0.0,
+                            "Ins_InHouse": mom_show["Ins_InHouse"].sum(),
+                            "Ins_OutHouse": mom_show["Ins_OutHouse"].sum(),
+                            "Ins_In_%": (mom_show["Ins_InHouse"].sum() / (mom_show["Ins_InHouse"].sum() + mom_show["Ins_OutHouse"].sum()) * 100.0) if (mom_show["Ins_InHouse"].sum() + mom_show["Ins_OutHouse"].sum()) > 0 else 0.0
+                        }])
+                        mom_show_gt = pd.concat([mom_show, gt_mom], ignore_index=True)
+                        st.dataframe(
+                            mom_show_gt.style.apply(lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Month_Lbl", "")) == "GRAND TOTAL" else "" for _ in r], axis=1).format({
+                                "TGT": "{:.0f}", "Pure_Retail_ACH": "{:.0f}", "Achv_%": "{:.1f}%",
+                                "Invoice_Units": "{:.0f}", "Expected_Margin": lambda x: f"₹ {format_lakhs(x)}",
+                                "Final_Net_Margin": lambda x: f"₹ {format_lakhs(x)}", "Avg_Net_Margin_Car": lambda x: f"₹ {format_lakhs(x)}",
+                                "Internal_Discount": lambda x: f"₹ {format_lakhs(x)}",
+                                "Fin_InHouse": "{:.0f}", "Fin_OutHouse": "{:.0f}", "Fin_In_%": "{:.1f}%",
+                                "Ins_InHouse": "{:.0f}", "Ins_OutHouse": "{:.0f}", "Ins_In_%": "{:.1f}%"
+                            }),
+                            use_container_width=True
+                        )
+                        st.download_button(
+                            "📥 Download Month-on-Month Performance & F&I Trend (.xlsx)",
+                            data=to_excel(mom_show_gt),
+                            file_name=f"Month_On_Month_Performance_FI_{sel_perf_fy.replace(' ', '_')}.xlsx",
+                            key="dl_mom_perf_xl"
+                        )
+                        c_tr1, c_tr2 = st.columns(2)
+                        with c_tr1:
+                            st.plotly_chart(px.bar(mom_p, x="Month_Lbl", y=["TGT", "Pure_Retail_ACH"], barmode="group", title="Month-wise Target vs ONE REPORT Pure-Retail ACH"), use_container_width=True)
+                        with c_tr2:
+                            st.plotly_chart(px.line(mom_p, x="Month_Lbl", y=["Fin_In_%", "Ins_In_%"], markers=True, title="Month-wise Finance In-House % vs Insurance In-House %"), use_container_width=True)
+
+                with ptab4:
+                    st.markdown("### 🛡️ Margin Leakage & Zero/Negative Margin Radar")
+                    if p_filt.empty:
+                        st.info("ℹ️ No sales data in current filter.")
+                    else:
+                        neg_p = p_filt[p_filt["FINAL MARGIN"] <= 0].sort_values("FINAL MARGIN")
+                        st.markdown(f"**Zero / Negative Final Margin Vehicles:** `{len(neg_p)}` | **Total Internal Discount:** `₹ {format_lakhs(tot_p_int_dsc)}`")
+                        if not neg_p.empty:
+                            n_cols = [c for c in ["Invoice Date", "Chassis No.", "Customer Name", "Outlet", "Segment_Clean", "SM", "ASM", "FSC_Clean", "Model", "Expected Final Margin", "TOTAL INTERNAL NET DISCOUNTS", "FINAL MARGIN"] if c in neg_p.columns]
+                            st.dataframe(neg_p[n_cols].style.format({
+                                "Expected Final Margin": lambda x: f"₹ {format_lakhs(x)}",
+                                "TOTAL INTERNAL NET DISCOUNTS": lambda x: f"₹ {format_lakhs(x)}",
+                                "FINAL MARGIN": lambda x: f"₹ {format_lakhs(x)}"
+                            }), use_container_width=True)
+                        else:
+                            st.success("✅ No zero or negative net margin vehicles in the selected filters.")
+
+
+        # ==========================================
         # 6. COMPLIANCE & RTO TRACKER (PRO COMMAND CENTER + SAFE EXCEL SYNC)
         # ==========================================
         elif selected_tab == "Compliance & RTO Tracker":
@@ -5892,252 +6313,452 @@ function showTab(id, btn){
             # SUB-TAB 3: FSC-WISE RETAIL TGT VS ACHV (MANUAL TGT + AUTO PURE-RETAIL ACH & NEW JOINEE SYNC)
             # =====================================================================
             with b_tab_fsc:
-                st.subheader("👨‍💼 FSC-Wise Retail Tgt Vs Achv — Manual `TGT` + Automatic Pure-Retail `ACH` (From ONE REPORT)")
-                st.caption("🔹 **`TGT` (Manual Entry)**: Exact Overwrite (`=`)  |  🟢 **`ACH` (Automatic)**: `ONE REPORT` లోని `Retail Type (New/Demo)` లో **Pure Retail (`NEW CAR` / `RETAIL` / `CSD`) మాత్రమే** ఆటోమేటిక్‌గా వస్తుంది (`DEMO` & `CO-DEALER` కలవవు). కొత్తగా జాయిన్ అయిన FSCs ని Sub-Tab 4 లో Add చేసి, తర్వాత `ONE REPORT` పేరుతో Rename/Sync చేస్తే పాత Target & Achievement రెండూ ఆటోమేటిక్‌గా సింక్రొనైజ్ అవుతాయి!")
+                st.markdown("#### 👨‍💼 3. FSC-Wise Retail Target vs Achievement (`FSC TGT Vs ACH` Format + Live `ONE REPORT` Pure-Retail ACH)")
+                st.caption("Upload `FSC TGT Vs ACH F2627.xlsx` (`Monthly_Entry` / `FSC_Cumulative_Tracker` / Segment sheets) or add/edit rows directly — `TGT` & team hierarchy (`Month, Segment, GM, SM, ASM, FSC, OUTLET, STATUS`) come from your Excel/manual entry, while **`ACH`** & **`ACH%`** are calculated strictly from **`ONE REPORT`** Pure Retail (`NEW CAR` / Retail, excluding `DEMO` & `CO-DEALER`).")
 
-                fc_top1, fc_top2, fc_top3, fc_top4 = st.columns([1.15, 1.25, 1.3, 1.3])
-                with fc_top1:
-                    sel_f_fy = st.selectbox("📅 1. Select Financial Year:", ALL_CONTINUOUS_FYS, index=3, key="f_sel_fy")
-                with fc_top2:
-                    f_auto_3m = st.checkbox("🔄 Auto-Load Active FSCs (From ONE REPORT)", value=True, key="f_auto_3m_chk")
-                    fsc_df_raw = get_clean_fsc_retail_df_for_fy(sel_f_fy, auto_load_3m_fscs=f_auto_3m)
-                    avail_f_segs = sorted(fsc_df_raw['Segment'].dropna().unique()) if not fsc_df_raw.empty else ['PV', 'BEV', 'CV', 'LMM']
-                    sel_f_segs = st.multiselect("🚗 2. Filter Segment:", avail_f_segs, default=[], key="f_sel_segs")
-                with fc_top3:
-                    sel_f_months = st.multiselect("📆 3. Filter Month(s) (Apr ➔ Mar):", FY_MONTHS_ORDER, default=['APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT'], key="f_sel_mons")
-                with fc_top4:
-                    fsc_mode_toggle = st.radio("🛠️ View / Edit Mode:", ["✏️ Manual Edit (TGT) + Auto Retail ACH", "📋 Hierarchy Summary & Statement"], index=0, horizontal=True, key="f_mode_rad")
-                    if st.button(f"🗑️ Clear Only {sel_f_fy} FSC Target Data", key=f"clr_fsc_{sel_f_fy}"):
-                        if sel_f_fy in billing_db.get("fsc_fy_data", {}):
-                            del billing_db["fsc_fy_data"][sel_f_fy]
-                            save_billing_clean_db(billing_db)
-                            st.success(f"✅ Cleared {sel_f_fy} FSC Manual Targets!")
-                            time.sleep(0.5)
-                            st.rerun()
+                import openpyxl as _xl_fsc
 
-                # Additional Hierarchy Slicers (SM, ASM, Outlet) for FSC Retail Table
-                if not fsc_df_raw.empty:
-                    fh_c1, fh_c2, fh_c3 = st.columns(3)
-                    with fh_c1:
-                        sel_f_sm = st.multiselect("🕴️ Filter SM:", sorted(fsc_df_raw['SM'].dropna().unique()), default=[], key="f_sel_sm")
-                    with fh_c2:
-                        sel_f_asm = st.multiselect("👔 Filter ASM:", sorted(fsc_df_raw['ASM'].dropna().unique()), default=[], key="f_sel_asm")
-                    with fh_c3:
-                        sel_f_out = st.multiselect("🏢 Filter Outlet:", sorted(fsc_df_raw['Outlet'].dropna().unique()), default=[], key="f_sel_out")
-                else:
-                    sel_f_sm, sel_f_asm, sel_f_out = [], [], []
+                FSC_HUB_STORE_FILE = "fsc_retail_hub_entries.json"
 
-                if fsc_df_raw.empty:
-                    st.info(f"ℹ️ No FSCs found for **{sel_f_fy}**. Add a New Joinee FSC in Sub-Tab 4 or upload an FSC Target sheet above!")
-                else:
-                    f_work = fsc_df_raw.copy()
-                    if sel_f_segs:
-                        f_work = f_work[f_work['Segment'].isin(sel_f_segs)].copy()
-                    if sel_f_sm:
-                        f_work = f_work[f_work['SM'].isin(sel_f_sm)].copy()
-                    if sel_f_asm:
-                        f_work = f_work[f_work['ASM'].isin(sel_f_asm)].copy()
-                    if sel_f_out:
-                        f_work = f_work[f_work['Outlet'].isin(sel_f_out)].copy()
+                def _norm_fsc_seg(val):
+                    s = str(val or "PV").strip().upper()
+                    if s in ["PERSONAL", "PV"]: return "PV"
+                    if s in ["MEAL", "BEV"]: return "BEV"
+                    if s in ["UVS", "CV"]: return "CV"
+                    if s in ["LMM"]: return "LMM"
+                    return s or "PV"
 
-                    active_fm = sel_f_months if sel_f_months else FY_MONTHS_ORDER
-                    f_interleaved_cols, ft_cols, fa_cols = [], [], []
-                    for m_s in active_fm:
-                        f_interleaved_cols.extend([f'{m_s}_TGT', f'{m_s}_ACH'])
-                        ft_cols.append(f'{m_s}_TGT')
-                        fa_cols.append(f'{m_s}_ACH')
+                def _norm_month_str(val, fy_start_yr=2026):
+                    if val is None or pd.isna(val):
+                        return None
+                    if isinstance(val, (pd.Timestamp,)) or "datetime" in str(type(val)):
+                        ts_m = pd.to_datetime(val, errors="coerce")
+                        return ts_m.strftime("%b-%Y") if pd.notna(ts_m) else None
+                    txt = str(val).strip()
+                    if not txt or txt.upper() in ["NAN", "NONE", "ALL", "ROW LABELS", "MONTH"]:
+                        return None
+                    dt_p = pd.to_datetime(txt, errors="coerce")
+                    if pd.notna(dt_p) and ("-" in txt or "/" in txt or len(txt) > 3):
+                        return dt_p.strftime("%b-%Y")
+                    m3 = txt.upper()[:3]
+                    m_map = {
+                        "APR": f"Apr-{fy_start_yr}", "MAY": f"May-{fy_start_yr}", "JUN": f"Jun-{fy_start_yr}",
+                        "JUL": f"Jul-{fy_start_yr}", "AUG": f"Aug-{fy_start_yr}", "SEP": f"Sep-{fy_start_yr}",
+                        "OCT": f"Oct-{fy_start_yr}", "NOV": f"Nov-{fy_start_yr}", "DEC": f"Dec-{fy_start_yr}",
+                        "JAN": f"Jan-{fy_start_yr+1}", "FEB": f"Feb-{fy_start_yr+1}", "MAR": f"Mar-{fy_start_yr+1}"
+                    }
+                    return m_map.get(m3, txt)
 
-                    f_work['Total_TGT'] = f_work[ft_cols].sum(axis=1)
-                    f_work['Total_ACH'] = f_work[fa_cols].sum(axis=1)
-                    f_work['Variance'] = f_work['Total_ACH'] - f_work['Total_TGT']
-                    f_work['Achv_%'] = np.where(f_work['Total_TGT'] > 0, (f_work['Total_ACH'] / f_work['Total_TGT']) * 100.0, 0.0)
+                def _load_fsc_hub_store():
+                    if not os.path.exists(FSC_HUB_STORE_FILE):
+                        return {}
+                    try:
+                        with open(FSC_HUB_STORE_FILE, "r", encoding="utf-8") as f_json:
+                            d = json.load(f_json)
+                        return d if isinstance(d, dict) else {}
+                    except Exception:
+                        return {}
 
-                    tot_f_tgt = f_work['Total_TGT'].sum()
-                    tot_f_ach = f_work['Total_ACH'].sum()
-                    tot_f_var = tot_f_ach - tot_f_tgt
-                    tot_f_pct = (tot_f_ach / tot_f_tgt * 100.0) if tot_f_tgt > 0 else 0.0
+                def _save_fsc_hub_store(d):
+                    try:
+                        with open(FSC_HUB_STORE_FILE, "w", encoding="utf-8") as f_json:
+                            json.dump(d, f_json, indent=2)
+                    except Exception as ex_s:
+                        st.error(f"Error saving FSC Hub data: {ex_s}")
 
-                    st.markdown(f"""
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin:10px 0 16px 0;">
-                        <div style="background:#ffffff; padding:14px; border-radius:10px; border-left:4px solid #1E3A8A; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
-                            <div style="font-size:11px; color:#64748b; font-weight:700;">🎯 FSC RETAIL TARGET ({sel_f_fy})</div>
-                            <div style="font-size:24px; font-weight:800; color:#0f172a;">{format_lakhs(tot_f_tgt)}</div>
-                        </div>
-                        <div style="background:#f0fdf4; padding:14px; border-radius:10px; border-left:4px solid #16a34a; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
-                            <div style="font-size:11px; color:#166534; font-weight:700;">🟢 PURE RETAIL ACHIEVEMENT (ONE REPORT)</div>
-                            <div style="font-size:24px; font-weight:800; color:#14532d;">{format_lakhs(tot_f_ach)}</div>
-                        </div>
-                        <div style="background:#fff7ed; padding:14px; border-radius:10px; border-left:4px solid #ea580c; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
-                            <div style="font-size:11px; color:#9a3412; font-weight:700;">⚖️ VARIANCE (ACH - TGT)</div>
-                            <div style="font-size:24px; font-weight:800; color:{'#16a34a' if tot_f_var>=0 else '#dc2626'};">{tot_f_var:+.0f}</div>
-                        </div>
-                        <div style="background:#eff6ff; padding:14px; border-radius:10px; border-left:4px solid #2563eb; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
-                            <div style="font-size:11px; color:#1e40af; font-weight:700;">📈 FSC RETAIL ACHIEVEMENT %</div>
-                            <div style="font-size:24px; font-weight:800; color:#1e3a8a;">{tot_f_pct:.1f}%</div>
-                        </div>
-                    </div>
-                    """, unsafe_allow_html=True)
+                def _parse_fsc_tgt_excel(uploaded_xl, fy_start_yr=2026):
+                    try:
+                        wb_in = _xl_fsc.load_workbook(uploaded_xl, data_only=True)
+                    except Exception as ex_wb:
+                        st.error(f"Could not open Excel file: {ex_wb}")
+                        return [], {}
 
-                    f_tot_cols = ['Total_TGT', 'Total_ACH', 'Variance', 'Achv_%']
+                    dropdown_lists = {"status": ["Active", "New Joinee", "Transferred", "Left"], "fscs": [], "outlets": [], "gms": [], "sms": [], "asms": [], "segments": ["PV", "CV", "BEV", "LMM"]}
+                    if "Dropdown_Lists" in wb_in.sheetnames:
+                        ws_dd = wb_in["Dropdown_Lists"]
+                        for col_i in range(1, ws_dd.max_column + 1):
+                            hdr_dd = str(ws_dd.cell(1, col_i).value or "").strip().lower()
+                            col_vals = [str(ws_dd.cell(r_i, col_i).value).strip() for r_i in range(2, ws_dd.max_row + 1) if ws_dd.cell(r_i, col_i).value is not None and str(ws_dd.cell(r_i, col_i).value).strip() != ""]
+                            if "status" in hdr_dd and col_vals: dropdown_lists["status"] = col_vals
+                            elif "fsc" in hdr_dd and col_vals: dropdown_lists["fscs"] = col_vals
+                            elif "outlet" in hdr_dd and col_vals: dropdown_lists["outlets"] = col_vals
+                            elif "gm" in hdr_dd and col_vals: dropdown_lists["gms"] = col_vals
+                            elif "sm" in hdr_dd and col_vals: dropdown_lists["sms"] = col_vals
+                            elif "asm" in hdr_dd and col_vals: dropdown_lists["asms"] = col_vals
+                            elif "segment" in hdr_dd and col_vals: dropdown_lists["segments"] = col_vals
 
-                    if "Manual Edit" in fsc_mode_toggle:
-                        st.markdown(f"#### ✏️ FSC Retail Target Editor (`TGT` Editable | `ACH` Auto-Calculated Pure Retail from ONE REPORT) — `{sel_f_fy}`")
-                        f_edit_cols = ['Segment', 'SM', 'ASM', 'Outlet', 'FSC'] + f_interleaved_cols + f_tot_cols
-                        f_editor_df = f_work[f_edit_cols].copy().reset_index(drop=True)
+                    parsed_entries = []
+                    if "Monthly_Entry" in wb_in.sheetnames:
+                        ws_me = wb_in["Monthly_Entry"]
+                        headers = [str(ws_me.cell(1, c_i).value or "").strip().upper() for c_i in range(1, ws_me.max_column + 1)]
+                        h_idx = {h: idx + 1 for idx, h in enumerate(headers) if h}
+                        if "FSC" in h_idx and "TGT" in h_idx:
+                            for r_i in range(2, ws_me.max_row + 1):
+                                fsc_v = str(ws_me.cell(r_i, h_idx["FSC"]).value or "").strip()
+                                m_raw = ws_me.cell(r_i, h_idx["MONTH"]).value if "MONTH" in h_idx else None
+                                m_norm = _norm_month_str(m_raw, fy_start_yr)
+                                if not fsc_v or not m_norm or fsc_v.upper() in ["NAN", "NONE", "TOTAL", "GRAND TOTAL"]:
+                                    continue
+                                tgt_raw = ws_me.cell(r_i, h_idx["TGT"]).value if "TGT" in h_idx else 0.0
+                                tgt_num = pd.to_numeric(tgt_raw, errors="coerce")
+                                tgt_f = 0.0 if pd.isna(tgt_num) else float(tgt_num)
+                                seg_v = _norm_fsc_seg(ws_me.cell(r_i, h_idx["SEGMENT"]).value if "SEGMENT" in h_idx else "PV")
+                                gm_v = str(ws_me.cell(r_i, h_idx["GM"]).value or "").strip() if "GM" in h_idx else ""
+                                sm_v = str(ws_me.cell(r_i, h_idx["SM"]).value or "").strip() if "SM" in h_idx else ""
+                                asm_v = str(ws_me.cell(r_i, h_idx["ASM"]).value or "").strip() if "ASM" in h_idx else ""
+                                out_v = str(ws_me.cell(r_i, h_idx["OUTLET"]).value or "").strip() if "OUTLET" in h_idx else ""
+                                st_v = str(ws_me.cell(r_i, h_idx["STATUS"]).value or "Active").strip() if "STATUS" in h_idx else "Active"
+                                parsed_entries.append({
+                                    "Month": m_norm, "Segment": seg_v,
+                                    "GM": gm_v if gm_v.upper() != "NAN" else "",
+                                    "SM": sm_v if sm_v.upper() != "NAN" else "",
+                                    "ASM": asm_v if asm_v.upper() != "NAN" else "",
+                                    "FSC": apply_fsc_rename(fsc_v),
+                                    "OUTLET": out_v if out_v.upper() != "NAN" else "",
+                                    "STATUS": st_v if st_v.upper() != "NAN" else "Active",
+                                    "TGT": tgt_f
+                                })
 
-                        f_col_cfg = {
-                            "Segment": st.column_config.SelectboxColumn("Segment", options=["PV", "BEV", "CV", "LMM"], required=True),
-                            "SM": st.column_config.TextColumn("SM"),
-                            "ASM": st.column_config.TextColumn("ASM"),
-                            "Outlet": st.column_config.TextColumn("Outlet"),
-                            "FSC": st.column_config.TextColumn("FSC Name", required=True),
-                            "Total_TGT": st.column_config.NumberColumn("Total TGT", disabled=True, format="%.0f"),
-                            "Total_ACH": st.column_config.NumberColumn("Total Retail ACH", disabled=True, format="%.0f"),
-                            "Variance": st.column_config.NumberColumn("Variance", disabled=True, format="%+.0f"),
-                            "Achv_%": st.column_config.NumberColumn("Achv %", disabled=True, format="%.1f%%")
-                        }
-                        f_disabled_cols = list(f_tot_cols)
-                        for m_s in active_fm:
-                            f_col_cfg[f'{m_s}_TGT'] = st.column_config.NumberColumn(f"{m_s} TGT (Manual)", min_value=0.0, step=1.0, format="%.0f")
-                            f_col_cfg[f'{m_s}_ACH'] = st.column_config.NumberColumn(f"{m_s} Retail ACH (Auto)", disabled=True, format="%.0f")
-                            f_disabled_cols.append(f'{m_s}_ACH')
+                    if not parsed_entries and "FSC_Cumulative_Tracker" in wb_in.sheetnames:
+                        ws_ct = wb_in["FSC_Cumulative_Tracker"]
+                        for r_i in range(5, ws_ct.max_row + 1):
+                            fsc_v = str(ws_ct.cell(r_i, 5).value or "").strip()
+                            if not fsc_v or fsc_v.upper() in ["NAN", "NONE", "TOTAL", "GRAND TOTAL"]:
+                                continue
+                            seg_v = _norm_fsc_seg(ws_ct.cell(r_i, 1).value or "PV")
+                            gm_v = str(ws_ct.cell(r_i, 2).value or "").strip()
+                            sm_v = str(ws_ct.cell(r_i, 3).value or "").strip()
+                            asm_v = str(ws_ct.cell(r_i, 4).value or "").strip()
+                            out_v = str(ws_ct.cell(r_i, 6).value or "").strip()
+                            st_v = str(ws_ct.cell(r_i, 7).value or "Active").strip()
+                            for m_offset in range(12):
+                                m_lbl_col = 8 + m_offset * 2
+                                tgt_col_i = 8 + m_offset * 2
+                                m_norm = _norm_month_str(ws_ct.cell(3, m_lbl_col).value, fy_start_yr)
+                                if not m_norm:
+                                    continue
+                                tgt_num = pd.to_numeric(ws_ct.cell(r_i, tgt_col_i).value, errors="coerce")
+                                tgt_f = 0.0 if pd.isna(tgt_num) else float(tgt_num)
+                                if tgt_f > 0:
+                                    parsed_entries.append({
+                                        "Month": m_norm, "Segment": seg_v, "GM": gm_v, "SM": sm_v,
+                                        "ASM": asm_v, "FSC": apply_fsc_rename(fsc_v), "OUTLET": out_v,
+                                        "STATUS": st_v or "Active", "TGT": tgt_f
+                                    })
 
-                        f_editor_key = f"fsc_editor_{sel_f_fy}_{'_'.join(active_fm)}_{'_'.join(sel_f_segs)}_{'_'.join(sel_f_sm)}_{'_'.join(sel_f_asm)}_{'_'.join(sel_f_out)}"
-                        edited_f_table = st.data_editor(
-                            f_editor_df,
-                            column_config=f_col_cfg,
-                            disabled=f_disabled_cols,
-                            num_rows="dynamic",
-                            hide_index=True,
-                            use_container_width=True,
-                            height=560,
-                            key=f_editor_key
-                        )
+                    wb_in.close()
+                    return parsed_entries, dropdown_lists
 
-                        fb_c1, fb_c2 = st.columns([1.5, 1.5])
-                        with fb_c1:
-                            if st.button(f"💾 Save Manual FSC Retail Targets for {sel_f_fy}", type="primary", use_container_width=True, key="save_f_manual_btn"):
-                                orig_f_lookup = {apply_fsc_rename(r['FSC']).upper().strip(): r.to_dict() for _, r in fsc_df_raw.iterrows()}
-                                is_filtered_f = bool(sel_f_segs or sel_f_sm or sel_f_asm or sel_f_out)
-                                if is_filtered_f:
-                                    displayed_f_keys = {apply_fsc_rename(r['FSC']).upper().strip() for _, r in f_work.iterrows()}
-                                    new_fsc_fy_dict = {k: v for k, v in orig_f_lookup.items() if k not in displayed_f_keys}
+                def _compute_one_report_pure_retail_map(fy_label):
+                    ach_map = {}
+                    if raw_df is None or raw_df.empty or "Invoice Date" not in raw_df.columns or "Sales Consultant Name" not in raw_df.columns:
+                        return ach_map
+                    try:
+                        fy_yr = int(fy_label.split()[1].split("-")[0])
+                    except Exception:
+                        fy_yr = 2026
+                    dt_start = pd.Timestamp(f"{fy_yr}-04-01")
+                    dt_end = pd.Timestamp(f"{fy_yr+1}-03-31 23:59:59")
+                    df_o = raw_df.copy()
+                    df_o["Invoice Date"] = pd.to_datetime(df_o["Invoice Date"], errors="coerce")
+                    df_o = df_o[(df_o["Invoice Date"] >= dt_start) & (df_o["Invoice Date"] <= dt_end)].copy()
+                    if df_o.empty:
+                        return ach_map
+
+                    ret_c = "Retail Type (New/Demo)" if "Retail Type (New/Demo)" in df_o.columns else None
+                    if ret_c:
+                        r_u = df_o[ret_c].fillna("").astype(str).str.strip().str.upper()
+                        pure_m = (~r_u.str.contains("DEMO", na=False)) & (~r_u.str.contains("CO-DEALER|CO DEALER|CODEALER", na=False, regex=True))
+                        df_o = df_o[pure_m].copy()
+                    if df_o.empty:
+                        return ach_map
+
+                    df_o["M_Str"] = df_o["Invoice Date"].dt.strftime("%b-%Y")
+                    df_o["FSC_Key"] = df_o["Sales Consultant Name"].fillna("").astype(str).str.strip().apply(apply_fsc_rename).str.upper().str.strip()
+                    df_o = df_o[(df_o["FSC_Key"] != "") & (df_o["FSC_Key"] != "NAN")].copy()
+                    if df_o.empty:
+                        return ach_map
+
+                    grp_o = df_o.groupby(["M_Str", "FSC_Key"]).size().reset_index(name="Cnt")
+                    for _, rr in grp_o.iterrows():
+                        ach_map[(str(rr["M_Str"]).strip(), str(rr["FSC_Key"]).strip())] = int(rr["Cnt"])
+                    return ach_map
+
+                fsc_store = _load_fsc_hub_store()
+
+                with st.expander("📤 1. Upload `FSC TGT Vs ACH` Excel File & Sync Targets (ACH Auto-Calculated from ONE REPORT)", expanded=True):
+                    up_c1, up_c2, up_c3, up_c4 = st.columns([1.2, 2.2, 1.1, 1.0])
+                    with up_c1:
+                        up_fy_sel = st.selectbox("Financial Year:", ALL_CONTINUOUS_FYS, index=3, key="fsc_v2_up_fy")
+                    with up_c2:
+                        up_fsc_file = st.file_uploader("Upload `FSC TGT Vs ACH F2627.xlsx`:", type=["xlsx"], key="fsc_v2_xl_file")
+                    with up_c3:
+                        st.write("")
+                        st.write("")
+                        if st.button("📥 Upload & Update", type="primary", use_container_width=True, key="fsc_v2_imp_btn"):
+                            if up_fsc_file is None:
+                                st.warning("⚠️ Please select an Excel file first.")
+                            else:
+                                try:
+                                    fy_y_u = int(up_fy_sel.split()[1].split("-")[0])
+                                except Exception:
+                                    fy_y_u = 2026
+                                parsed_list, dd_meta = _parse_fsc_tgt_excel(up_fsc_file, fy_start_yr=fy_y_u)
+                                if not parsed_list:
+                                    st.error("❌ Could not find valid FSC target rows in the Excel file.")
                                 else:
-                                    new_fsc_fy_dict = {}
-
-                                for row_pos, er in edited_f_table.iterrows():
-                                    raw_f_n = str(er.get('FSC', '')).strip()
-                                    if not raw_f_n or raw_f_n.upper() == 'NAN' or 'TOTAL' in raw_f_n.upper():
-                                        continue
-                                    f_n = apply_fsc_rename(raw_f_n)
-                                    fk = f_n.upper().strip()
-                                    seg_n = str(er.get('Segment', 'PV')).strip().upper()
-                                    sm_n = str(er.get('SM', 'Unknown')).strip() or 'Unknown'
-                                    asm_n = str(er.get('ASM', 'Unknown')).strip() or 'Unknown'
-                                    out_n = str(er.get('Outlet', 'Unknown')).strip() or 'Unknown'
-
-                                    if fk in orig_f_lookup:
-                                        base_rec = dict(orig_f_lookup[fk])
-                                    elif isinstance(row_pos, int) and row_pos < len(f_editor_df):
-                                        prev_row_fsc = apply_fsc_rename(f_editor_df.iloc[row_pos]['FSC']).upper().strip()
-                                        base_rec = dict(orig_f_lookup.get(prev_row_fsc, {
-                                            'Segment': seg_n, 'SM': sm_n, 'ASM': asm_n, 'Outlet': out_n, 'FSC': f_n
-                                        }))
-                                    else:
-                                        base_rec = {'Segment': seg_n, 'SM': sm_n, 'ASM': asm_n, 'Outlet': out_n, 'FSC': f_n}
-                                        for m_s in FY_MONTHS_ORDER:
-                                            base_rec[f'{m_s}_TGT'] = 0.0
-
-                                    clean_f_rec = {
-                                        'Segment': seg_n, 'SM': sm_n, 'ASM': asm_n, 'Outlet': out_n, 'FSC': f_n
-                                    }
-                                    for m_s in FY_MONTHS_ORDER:
-                                        clean_f_rec[f'{m_s}_TGT'] = float(pd.to_numeric(base_rec.get(f'{m_s}_TGT', 0.0), errors='coerce') or 0.0)
-
-                                    # STRICT OVERWRITE (=) for active month TGT columns!
-                                    for m_s in active_fm:
-                                        if f'{m_s}_TGT' in er:
-                                            val_t = pd.to_numeric(er[f'{m_s}_TGT'], errors='coerce')
-                                            clean_f_rec[f'{m_s}_TGT'] = 0.0 if pd.isna(val_t) else float(val_t)
-
-                                    new_fsc_fy_dict[fk] = clean_f_rec
-
-                                billing_db["fsc_fy_data"][sel_f_fy] = new_fsc_fy_dict
-                                save_billing_clean_db(billing_db)
-                                st.success(f"✅ Saved! Exact FSC Retail Targets updated for **{sel_f_fy}** (Zero duplicate addition).")
-                                time.sleep(0.6)
+                                    fsc_store[up_fy_sel] = {"entries": parsed_list, "dropdowns": dd_meta}
+                                    _save_fsc_hub_store(fsc_store)
+                                    st.success(f"✅ Imported {len(parsed_list)} monthly FSC rows into **{up_fy_sel}**! ACH is calculated live from **ONE REPORT**.")
+                                    time.sleep(0.6)
+                                    st.rerun()
+                    with up_c4:
+                        st.write("")
+                        st.write("")
+                        if st.button("🗑️ Clear FY", use_container_width=True, key="fsc_v2_clr_btn"):
+                            if up_fy_sel in fsc_store:
+                                del fsc_store[up_fy_sel]
+                                _save_fsc_hub_store(fsc_store)
+                                st.success(f"✅ Cleared **{up_fy_sel}** FSC Hub data.")
+                                time.sleep(0.5)
                                 st.rerun()
 
-                        with fb_c2:
-                            f_export_df = f_work[['Segment', 'SM', 'ASM', 'Outlet', 'FSC'] + f_interleaved_cols + f_tot_cols].copy()
-                            gt_f = {'Segment': 'ALL', 'SM': '', 'ASM': '', 'Outlet': '', 'FSC': 'GRAND TOTAL'}
-                            for mc in f_interleaved_cols + ['Total_TGT', 'Total_ACH', 'Variance']:
-                                gt_f[mc] = f_export_df[mc].sum()
-                            gt_f['Achv_%'] = (gt_f['Total_ACH'] / gt_f['Total_TGT'] * 100.0) if gt_f['Total_TGT'] > 0 else 0.0
-                            f_export_df = pd.concat([f_export_df, pd.DataFrame([gt_f])], ignore_index=True)
+                fl1, fl2, fl3, fl4, fl5 = st.columns(5)
+                with fl1:
+                    act_fsc_fy = st.selectbox("📅 Select FY:", ALL_CONTINUOUS_FYS, index=3, key="fsc_v2_view_fy")
+                try:
+                    fy_y_v = int(act_fsc_fy.split()[1].split("-")[0])
+                except Exception:
+                    fy_y_v = 2026
 
-                            st.download_button(
-                                f"📥 Download {sel_f_fy} FSC Retail Tgt Vs Achv (Excel)",
-                                data=to_excel(f_export_df),
-                                file_name=f"FSC_Retail_Tgt_Vs_Achv_{sel_f_fy.replace(' ', '_')}.xlsx",
-                                use_container_width=True,
-                                key="dl_f_manual_xl"
-                            )
+                fy_month_labels = [
+                    f"Apr-{fy_y_v}", f"May-{fy_y_v}", f"Jun-{fy_y_v}", f"Jul-{fy_y_v}",
+                    f"Aug-{fy_y_v}", f"Sep-{fy_y_v}", f"Oct-{fy_y_v}", f"Nov-{fy_y_v}",
+                    f"Dec-{fy_y_v}", f"Jan-{fy_y_v+1}", f"Feb-{fy_y_v+1}", f"Mar-{fy_y_v+1}"
+                ]
+
+                fy_bundle = fsc_store.get(act_fsc_fy, {})
+                raw_entries = list(fy_bundle.get("entries", [])) if isinstance(fy_bundle, dict) else []
+                dd_lists = fy_bundle.get("dropdowns", {}) if isinstance(fy_bundle, dict) else {}
+
+                if not raw_entries and raw_df is not None and not raw_df.empty and "Sales Consultant Name" in raw_df.columns:
+                    d_st = pd.Timestamp(f"{fy_y_v}-04-01")
+                    d_en = pd.Timestamp(f"{fy_y_v+1}-03-31 23:59:59")
+                    df_seed = raw_df.copy()
+                    df_seed["Invoice Date"] = pd.to_datetime(df_seed["Invoice Date"], errors="coerce")
+                    df_seed = df_seed[(df_seed["Invoice Date"] >= d_st) & (df_seed["Invoice Date"] <= d_en)].copy()
+                    if not df_seed.empty:
+                        df_seed["M_Str"] = df_seed["Invoice Date"].dt.strftime("%b-%Y")
+                        df_seed["FSC_N"] = df_seed["Sales Consultant Name"].fillna("").astype(str).str.strip().apply(apply_fsc_rename)
+                        df_seed = df_seed[(df_seed["FSC_N"] != "") & (df_seed["FSC_N"].str.upper() != "NAN")].copy()
+                        if "Month Wise FSC Target" in df_seed.columns:
+                            df_seed["Month Wise FSC Target"] = pd.to_numeric(df_seed["Month Wise FSC Target"], errors="coerce").fillna(0.0)
+                        grp_seed = df_seed.groupby(["M_Str", "Segment", "SM", "ASM", "Outlet", "FSC_N"], as_index=False).agg(
+                            TGT=("Month Wise FSC Target", "max") if "Month Wise FSC Target" in df_seed.columns else ("Chassis No.", "count")
+                        )
+                        for _, sr in grp_seed.iterrows():
+                            raw_entries.append({
+                                "Month": str(sr["M_Str"]), "Segment": _norm_fsc_seg(sr.get("Segment", "PV")),
+                                "GM": "", "SM": str(sr.get("SM") or "").strip(), "ASM": str(sr.get("ASM") or "").strip(),
+                                "FSC": str(sr.get("FSC_N") or "").strip(), "OUTLET": str(sr.get("Outlet") or "").strip(),
+                                "STATUS": "Active", "TGT": float(sr.get("TGT", 0.0) or 0.0)
+                            })
+
+                one_ach_map = _compute_one_report_pure_retail_map(act_fsc_fy)
+                me_df = pd.DataFrame(raw_entries) if raw_entries else pd.DataFrame(columns=["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT"])
+                for col_req, def_v in [("Month", fy_month_labels[0]), ("Segment", "PV"), ("GM", ""), ("SM", ""), ("ASM", ""), ("FSC", ""), ("OUTLET", ""), ("STATUS", "Active"), ("TGT", 0.0)]:
+                    if col_req not in me_df.columns:
+                        me_df[col_req] = def_v
+
+                me_df["Month"] = me_df["Month"].apply(lambda x: _norm_month_str(x, fy_y_v) or fy_month_labels[0])
+                me_df["Segment"] = me_df["Segment"].apply(_norm_fsc_seg)
+                me_df["FSC"] = me_df["FSC"].fillna("").astype(str).str.strip().apply(apply_fsc_rename)
+                me_df = me_df[me_df["FSC"] != ""].copy()
+                me_df["TGT"] = pd.to_numeric(me_df["TGT"], errors="coerce").fillna(0.0)
+                me_df["ACH"] = [int(one_ach_map.get((str(m_v).strip(), str(f_v).strip().upper()), 0)) for m_v, f_v in zip(me_df["Month"], me_df["FSC"])]
+                me_df["VAR"] = me_df["ACH"] - me_df["TGT"]
+                me_df["ACH%"] = np.where(me_df["TGT"] > 0, (me_df["ACH"] / me_df["TGT"]) * 100.0, 0.0)
+
+                present_months = [m for m in fy_month_labels if m in set(me_df["Month"].unique())] + sorted([m for m in me_df["Month"].unique() if m not in fy_month_labels])
+                with fl2: sel_m_filt = st.multiselect("📆 Month:", present_months, default=[], key="fsc_v2_f_m")
+                with fl3: sel_s_filt = st.multiselect("🚗 Segment:", sorted(me_df["Segment"].dropna().unique().tolist()), default=[], key="fsc_v2_f_s")
+                with fl4: sel_o_filt = st.multiselect("🏢 Outlet:", sorted([x for x in me_df["OUTLET"].dropna().astype(str).unique() if x.strip()]), default=[], key="fsc_v2_f_o")
+                with fl5: sel_st_filt = st.multiselect("📌 Status:", sorted([x for x in me_df["STATUS"].dropna().astype(str).unique() if x.strip()]), default=[], key="fsc_v2_f_st")
+
+                f_me = me_df.copy()
+                if sel_m_filt: f_me = f_me[f_me["Month"].isin(sel_m_filt)]
+                if sel_s_filt: f_me = f_me[f_me["Segment"].isin(sel_s_filt)]
+                if sel_o_filt: f_me = f_me[f_me["OUTLET"].astype(str).isin(sel_o_filt)]
+                if sel_st_filt: f_me = f_me[f_me["STATUS"].astype(str).isin(sel_st_filt)]
+
+                k_tgt = float(f_me["TGT"].sum()) if not f_me.empty else 0.0
+                k_ach = float(f_me["ACH"].sum()) if not f_me.empty else 0.0
+                k_var = k_ach - k_tgt
+                k_pct = (k_ach / k_tgt * 100.0) if k_tgt > 0 else 0.0
+
+                st.markdown(f"""
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap:12px; margin:10px 0 14px 0;">
+                    <div style="background:#ffffff; padding:14px; border-radius:10px; border-left:4px solid #1E3A8A; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#64748b; font-weight:700;">🎯 TOTAL TGT ({act_fsc_fy})</div>
+                        <div style="font-size:24px; font-weight:800; color:#0f172a;">{format_lakhs(k_tgt)}</div>
+                    </div>
+                    <div style="background:#f0fdf4; padding:14px; border-radius:10px; border-left:4px solid #16a34a; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#166534; font-weight:700;">✅ PURE RETAIL ACH (ONE REPORT)</div>
+                        <div style="font-size:24px; font-weight:800; color:#14532d;">{format_lakhs(k_ach)}</div>
+                    </div>
+                    <div style="background:#fff7ed; padding:14px; border-radius:10px; border-left:4px solid #ea580c; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#9a3412; font-weight:700;">⚖️ VARIANCE (ACH - TGT)</div>
+                        <div style="font-size:24px; font-weight:800; color:{'#16a34a' if k_var>=0 else '#dc2626'};">{k_var:+.0f}</div>
+                    </div>
+                    <div style="background:#eff6ff; padding:14px; border-radius:10px; border-left:4px solid #2563eb; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                        <div style="font-size:11px; color:#1e40af; font-weight:700;">📈 ACHIEVEMENT %</div>
+                        <div style="font-size:24px; font-weight:800; color:#1e3a8a;">{k_pct:.1f}%</div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+                rep_sub1, rep_sub2, rep_sub3, rep_sub4 = st.tabs([
+                    "📋 Monthly_Entry Report (ONE REPORT ACH)",
+                    "📈 FSC_Cumulative_Tracker (MoM)",
+                    "📊 Segment & Outlet Summary",
+                    "✏️ Add / Edit Monthly Entries"
+                ])
+
+                with rep_sub1:
+                    if f_me.empty:
+                        st.info("ℹ️ No records match the current filter.")
                     else:
-                        st.markdown(f"#### 📋 Formatted FSC Retail Target vs Pure-Retail Achievement Statement — `{sel_f_fy}`")
-                        grp_view_f = st.radio(
-                            "Group Summary By:",
-                            ["FSC Wise (Full Hierarchy: Segment ➔ SM ➔ ASM ➔ Outlet ➔ FSC)", "ASM Wise Summary", "SM Wise Summary", "Outlet Wise Summary", "Segment Wise Summary"],
-                            horizontal=True,
-                            key="f_grp_view_rad"
-                        )
-                        f_num_cols = f_interleaved_cols + ['Total_TGT', 'Total_ACH', 'Variance']
-                        if "FSC Wise" in grp_view_f:
-                            disp_f_df = f_work[['Segment', 'SM', 'ASM', 'Outlet', 'FSC'] + f_interleaved_cols + f_tot_cols].copy()
-                            gt_f = {'Segment': 'ALL', 'SM': '', 'ASM': '', 'Outlet': '', 'FSC': 'GRAND TOTAL'}
-                            for mc in f_num_cols:
-                                gt_f[mc] = disp_f_df[mc].sum()
-                            gt_f['Achv_%'] = (gt_f['Total_ACH'] / gt_f['Total_TGT'] * 100.0) if gt_f['Total_TGT'] > 0 else 0.0
-                            disp_f_df = pd.concat([disp_f_df, pd.DataFrame([gt_f])], ignore_index=True)
-                            lbl_col_f = 'FSC'
-                        else:
-                            g_col_map = {
-                                "ASM Wise Summary": ['Segment', 'SM', 'ASM'],
-                                "SM Wise Summary": ['Segment', 'SM'],
-                                "Outlet Wise Summary": ['Outlet'],
-                                "Segment Wise Summary": ['Segment']
-                            }
-                            g_cols_f = g_col_map[grp_view_f]
-                            disp_f_df = f_work.groupby(g_cols_f, as_index=False)[f_num_cols].sum()
-                            disp_f_df['Achv_%'] = np.where(disp_f_df['Total_TGT'] > 0, (disp_f_df['Total_ACH'] / disp_f_df['Total_TGT']) * 100.0, 0.0)
-                            gt_f = {c: '' for c in g_cols_f}
-                            gt_f[g_cols_f[0]] = 'GRAND TOTAL'
-                            for mc in f_num_cols:
-                                gt_f[mc] = disp_f_df[mc].sum()
-                            gt_f['Achv_%'] = (gt_f['Total_ACH'] / gt_f['Total_TGT'] * 100.0) if gt_f['Total_TGT'] > 0 else 0.0
-                            disp_f_df = pd.concat([disp_f_df, pd.DataFrame([gt_f])], ignore_index=True)
-                            lbl_col_f = g_cols_f[0]
-
-                        def hl_f_view(r):
-                            if str(r[lbl_col_f]).upper() == 'GRAND TOTAL':
-                                return ['background-color: #1E3A8A; color: white; font-weight: bold'] * len(r)
-                            return [''] * len(r)
-
-                        fmt_f_v = {mc: '{:.0f}' for mc in f_interleaved_cols + ['Total_TGT', 'Total_ACH']}
-                        fmt_f_v['Variance'] = '{:+.0f}'
-                        fmt_f_v['Achv_%'] = '{:.1f}%'
-                        st.dataframe(disp_f_df.style.apply(hl_f_view, axis=1).format(fmt_f_v), use_container_width=True, height=600)
-                        st.download_button(
-                            f"📥 Download Formatted {sel_f_fy} FSC Retail Report (Excel)",
-                            data=to_excel(disp_f_df),
-                            file_name=f"FSC_Retail_Statement_{sel_f_fy.replace(' ', '_')}.xlsx",
-                            type="primary",
-                            key="dl_f_view_xl"
+                        show_me = f_me[["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "VAR", "ACH%"]].copy()
+                        gt_row_me = pd.DataFrame([{
+                            "Month": "GRAND TOTAL", "Segment": "", "GM": "", "SM": "", "ASM": "",
+                            "FSC": "", "OUTLET": "", "STATUS": "",
+                            "TGT": show_me["TGT"].sum(), "ACH": show_me["ACH"].sum(), "VAR": show_me["VAR"].sum(),
+                            "ACH%": (show_me["ACH"].sum() / show_me["TGT"].sum() * 100.0) if show_me["TGT"].sum() > 0 else 0.0
+                        }])
+                        show_me_gt = pd.concat([show_me, gt_row_me], ignore_index=True)
+                        st.dataframe(
+                            show_me_gt.style.apply(
+                                lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Month", "")) == "GRAND TOTAL" else "" for _ in r],
+                                axis=1
+                            ).format({"TGT": "{:.0f}", "ACH": "{:.0f}", "VAR": "{:+.0f}", "ACH%": "{:.1f}%"}),
+                            use_container_width=True, height=520
                         )
 
-            # =====================================================================
-            # SUB-TAB 4: ADD NEW MODEL / RENAME MODEL & ADD NEW JOINEE FSC / RENAME & SYNC FSC WITH ONE REPORT
-            # =====================================================================
+                with rep_sub2:
+                    if f_me.empty:
+                        st.info("ℹ️ No records available for Cumulative MoM Tracker.")
+                    else:
+                        use_m_cols = sel_m_filt if sel_m_filt else present_months
+                        cum_rows_list = []
+                        for f_n in sorted(f_me["FSC"].unique().tolist()):
+                            sub_fn = f_me[f_me["FSC"] == f_n].sort_values("Month")
+                            last_r = sub_fn.iloc[-1]
+                            row_obj = {"Segment": last_r["Segment"], "GM": last_r["GM"], "SM": last_r["SM"], "ASM": last_r["ASM"], "FSC": f_n, "OUTLET": last_r["OUTLET"], "STATUS": last_r["STATUS"]}
+                            t_tot_f = a_tot_f = 0.0
+                            for m_c in use_m_cols:
+                                m_sub = sub_fn[sub_fn["Month"] == m_c]
+                                t_m = float(m_sub["TGT"].sum()) if not m_sub.empty else 0.0
+                                a_m = float(m_sub["ACH"].sum()) if not m_sub.empty else 0.0
+                                row_obj[f"{m_c} TGT"] = t_m
+                                row_obj[f"{m_c} ACH"] = a_m
+                                t_tot_f += t_m
+                                a_tot_f += a_m
+                            row_obj["Total TGT"] = t_tot_f
+                            row_obj["Total ACH"] = a_tot_f
+                            row_obj["ACH %"] = (a_tot_f / t_tot_f * 100.0) if t_tot_f > 0 else 0.0
+                            cum_rows_list.append(row_obj)
+
+                        cum_df = pd.DataFrame(cum_rows_list)
+                        num_c_cols = [c for c in cum_df.columns if c not in ["Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "ACH %"]]
+                        gt_cum = {c: "" for c in ["Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS"]}
+                        gt_cum["Segment"] = "GRAND TOTAL"
+                        for nc in num_c_cols: gt_cum[nc] = cum_df[nc].sum()
+                        gt_cum["ACH %"] = (gt_cum["Total ACH"] / gt_cum["Total TGT"] * 100.0) if gt_cum["Total TGT"] > 0 else 0.0
+                        cum_df_gt = pd.concat([cum_df, pd.DataFrame([gt_cum])], ignore_index=True)
+                        fmt_cum = {nc: "{:.0f}" for nc in num_c_cols}
+                        fmt_cum["ACH %"] = "{:.1f}%"
+                        st.dataframe(
+                            cum_df_gt.style.apply(
+                                lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Segment", "")) == "GRAND TOTAL" else "" for _ in r],
+                                axis=1
+                            ).format(fmt_cum),
+                            use_container_width=True, height=520
+                        )
+
+                with rep_sub3:
+                    if f_me.empty:
+                        st.info("ℹ️ No summary data available.")
+                    else:
+                        sc1, sc2 = st.columns(2)
+                        with sc1:
+                            st.markdown("**Segment-Wise Summary (`TGT` vs `ONE REPORT ACH`)**")
+                            seg_s = f_me.groupby("Segment", as_index=False)[["TGT", "ACH"]].sum()
+                            seg_s["Variance"] = seg_s["ACH"] - seg_s["TGT"]
+                            seg_s["ACH%"] = np.where(seg_s["TGT"] > 0, seg_s["ACH"] / seg_s["TGT"] * 100.0, 0.0)
+                            st.dataframe(seg_s.style.format({"TGT": "{:.0f}", "ACH": "{:.0f}", "Variance": "{:+.0f}", "ACH%": "{:.1f}%"}), use_container_width=True)
+                        with sc2:
+                            st.markdown("**Outlet-Wise Summary (`TGT` vs `ONE REPORT ACH`)**")
+                            out_s = f_me.groupby("OUTLET", as_index=False)[["TGT", "ACH"]].sum().sort_values("ACH", ascending=False)
+                            out_s["Variance"] = out_s["ACH"] - out_s["TGT"]
+                            out_s["ACH%"] = np.where(out_s["TGT"] > 0, out_s["ACH"] / out_s["TGT"] * 100.0, 0.0)
+                            st.dataframe(out_s.style.format({"TGT": "{:.0f}", "ACH": "{:.0f}", "Variance": "{:+.0f}", "ACH%": "{:.1f}%"}), use_container_width=True)
+
+                with rep_sub4:
+                    ed_src = f_me[["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH"]].copy().reset_index(drop=True)
+                    status_opts = dd_lists.get("status") or ["Active", "New Joinee", "Transferred", "Left"]
+                    edited_me = st.data_editor(
+                        ed_src,
+                        column_config={
+                            "Month": st.column_config.TextColumn("Month", required=True),
+                            "Segment": st.column_config.SelectboxColumn("Segment", options=["PV", "CV", "BEV", "LMM"], required=True),
+                            "GM": st.column_config.TextColumn("GM"), "SM": st.column_config.TextColumn("SM"),
+                            "ASM": st.column_config.TextColumn("ASM"), "FSC": st.column_config.TextColumn("FSC", required=True),
+                            "OUTLET": st.column_config.TextColumn("OUTLET"),
+                            "STATUS": st.column_config.SelectboxColumn("STATUS", options=status_opts, required=True),
+                            "TGT": st.column_config.NumberColumn("TGT", min_value=0.0, step=1.0, format="%.0f"),
+                            "ACH": st.column_config.NumberColumn("ACH (ONE REPORT)", disabled=True, format="%.0f")
+                        },
+                        disabled=["ACH"], num_rows="dynamic", hide_index=True, use_container_width=True, height=480,
+                        key=f"fsc_v2_data_editor_{act_fsc_fy}"
+                    )
+                    if st.button("💾 Save FSC Entries & Recalculate ONE REPORT ACH", type="primary", use_container_width=True, key="fsc_v2_save_ed_btn"):
+                        cleaned_save = []
+                        for _, er_r in edited_me.iterrows():
+                            f_val = apply_fsc_rename(str(er_r.get("FSC") or "").strip())
+                            m_val = _norm_month_str(er_r.get("Month"), fy_y_v)
+                            if not f_val or not m_val or f_val.upper() in ["NAN", "NONE", "GRAND TOTAL", "TOTAL"]:
+                                continue
+                            t_num = pd.to_numeric(er_r.get("TGT"), errors="coerce")
+                            cleaned_save.append({
+                                "Month": m_val, "Segment": _norm_fsc_seg(er_r.get("Segment", "PV")),
+                                "GM": str(er_r.get("GM") or "").strip(), "SM": str(er_r.get("SM") or "").strip(),
+                                "ASM": str(er_r.get("ASM") or "").strip(), "FSC": f_val,
+                                "OUTLET": str(er_r.get("OUTLET") or "").strip(),
+                                "STATUS": str(er_r.get("STATUS") or "Active").strip() or "Active",
+                                "TGT": 0.0 if pd.isna(t_num) else float(t_num)
+                            })
+                        fsc_store[act_fsc_fy] = {"entries": cleaned_save, "dropdowns": dd_lists}
+                        _save_fsc_hub_store(fsc_store)
+                        st.success(f"✅ Saved {len(cleaned_save)} rows for **{act_fsc_fy}**!")
+                        time.sleep(0.5); st.rerun()
+
+                def _export_fsc_hub_excel():
+                    bio_x = io.BytesIO()
+                    with pd.ExcelWriter(bio_x, engine="openpyxl") as writer:
+                        exp_me_df = f_me[["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "ACH%"]].copy() if not f_me.empty else pd.DataFrame(columns=["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "ACH%"])
+                        exp_me_df.to_excel(writer, index=False, sheet_name="Monthly_Entry")
+                        if "cum_df_gt" in locals() and not cum_df_gt.empty:
+                            cum_df_gt.to_excel(writer, index=False, sheet_name="FSC_Cumulative_Tracker")
+                    return bio_x.getvalue()
+
+                st.download_button(
+                    label=f"📥 Download {act_fsc_fy} FSC TGT Vs ACH Report (ONE REPORT ACH) (.xlsx)",
+                    data=_export_fsc_hub_excel(),
+                    file_name=f"FSC_TGT_Vs_ACH_{act_fsc_fy.replace(' ', '_')}_OneReport.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    use_container_width=True, key="fsc_v2_dl_xl_btn"
+                )
+
             with b_tab2:
                 st.subheader("➕ Add New Models & New Joinee FSCs | 🔗 Rename & Synchronize Names with ONE REPORT")
 
