@@ -1,0 +1,65 @@
+[
+  {
+    "timestamp": "2026-12-03 15:15:37",
+    "actor": "admin",
+    "action": "LOGIN",
+    "target_user": "admin",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:20:59",
+    "actor": "admin",
+    "action": "LOGIN",
+    "target_user": "admin",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:27:58",
+    "actor": "admin",
+    "action": "PASSWORD_RESET_AND_SAVE",
+    "target_user": "manikumar",
+    "details": "role=manager, tabs=1, active=False"
+  },
+  {
+    "timestamp": "2026-12-03 15:31:18",
+    "actor": "admin",
+    "action": "TOGGLE_ACTIVE",
+    "target_user": "sales",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:31:23",
+    "actor": "admin",
+    "action": "TOGGLE_ACTIVE",
+    "target_user": "sales",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:48:35",
+    "actor": "admin",
+    "action": "LOGIN",
+    "target_user": "admin",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:49:34",
+    "actor": "admin",
+    "action": "DELETE_USER",
+    "target_user": "manikumar",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:49:43",
+    "actor": "admin",
+    "action": "DELETE_USER",
+    "target_user": "sales",
+    "details": ""
+  },
+  {
+    "timestamp": "2026-12-03 15:53:55",
+    "actor": "admin",
+    "action": "PASSWORD_RESET_AND_SAVE",
+    "target_user": "manikumar",
+    "details": "role=gm, tabs=9, active=True"
+  }
+]
