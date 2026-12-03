@@ -123,6 +123,92 @@ def load_users():
 def save_users(users):
     with open(USERS_FILE, 'w') as f: json.dump(users, f)
 
+USER_AUDIT_LOG_FILE = "user_activity_log.json"
+
+SUBTAB_CATALOG = {
+    "Financial Reports": [
+        "💵 1. Executive Margin & Register",
+        "🏷️ 2. Complete 19-Scheme Discount Breakdown",
+        "📅 3. Month-on-Month Financial Matrix",
+        "⚖️ 4. Per-Vehicle Unit Economics",
+        "🚗 5. Vehicle-Level (VIN) Ledger & Export",
+        "📥 6. One-Click Master Financial Workbook (All Sheets)"
+    ],
+    "OEM Pending Analysis": [
+        "📊 Overview & Downloads",
+        "⏳ Aging Analysis",
+        "✂️ Rejection Tracker",
+        "🔍 Smart Drill-Down"
+    ],
+    "Performance & Profitability": [
+        "🏆 1. Rankings, Targets vs ACH & F&I Scorecard",
+        "🌍 2. 360° Deep-Dive Profile (FSC / ASM / SM / Outlet / Segment)",
+        "📈 3. Month-on-Month Trend & Finance/Insurance",
+        "🛡️ 4. Margin Leakage & Loss Radar"
+    ],
+    "Compliance & RTO Tracker": [
+        "🔍 1. Instant Chassis Lookup & Live TR/PR Updater (Auto-Saves to Excel)",
+        "⚡ 2. Bulk Pending PR & TR Quick-Update Sheet",
+        "📊 3. Dynamic RTO Reports (Outlet / RTA / Consultant / Segment / Month)",
+        "⏳ 4. Aging Radar & Escalation Tracker",
+        "📥 5. Complete RTO Audit Ledger & Multi-Sheet Workbook"
+    ],
+    "F&I Payout Tracker": [
+        "💳 Finance Tracker",
+        "🛡️ Insurance Tracker"
+    ],
+    "All Report": [
+        "🏆 Leaderboard",
+        "👨‍💼 Consultant",
+        "🚗 Segment",
+        "👔 ASM",
+        "📅 Month-wise"
+    ],
+    "Sale Analysis": [
+        "👤 Consultant Wise", "👔 ASM Wise", "🕴️ SM Wise", "🏢 Outlet Wise",
+        "🚗 Segment Wise", "🔗 Hierarchy Wise", "📅 Month on Month", "🚙 Model Wise"
+    ],
+    "Multi-Year Target vs Achv Hub": [
+        "✏️ 1. Billing Tgt Vs Achv",
+        "🚗 2. Model-Wise Retail Tgt Vs Achv (DMS + 4 Auto-Tally)",
+        "👨‍💼 3. FSC-Wise Retail Tgt Vs Achv (Manual TGT + Auto Pure-Retail ACH & New Joinee Sync)",
+        "➕ 4. Add / Rename Models & New Joinee FSCs",
+        "📊 5. Multi-Year YoY Comparison (Billing, Model Retail & FSC Retail)"
+    ]
+}
+
+def _all_subtabs_flat():
+    return {t: list(subs) for t, subs in SUBTAB_CATALOG.items()}
+
+def _log_user_audit(actor, action, target_user, details=""):
+    logs = []
+    if os.path.exists(USER_AUDIT_LOG_FILE):
+        try:
+            with open(USER_AUDIT_LOG_FILE, "r", encoding="utf-8") as f_a:
+                loaded = json.load(f_a)
+                if isinstance(loaded, list):
+                    logs = loaded
+        except Exception:
+            logs = []
+    logs.append({
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "actor": str(actor),
+        "action": str(action),
+        "target_user": str(target_user),
+        "details": str(details)
+    })
+    with open(USER_AUDIT_LOG_FILE, "w", encoding="utf-8") as f_w:
+        json.dump(logs[-200:], f_w, indent=2)
+
+def get_allowed_subtabs(tab_name, default_subtabs):
+    if st.session_state.get("role") == "admin":
+        return default_subtabs
+    sub_map = st.session_state.get("subtab_access", {})
+    if not isinstance(sub_map, dict) or tab_name not in sub_map:
+        return default_subtabs
+    chosen = [s for s in sub_map.get(tab_name, []) if s in default_subtabs]
+    return chosen if chosen else default_subtabs[:1]
+
 def login_page():
     st.markdown("<h1 style='text-align: center; color: #1E3A8A;'>🔒 Secure Corporate Login</h1>", unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1.5, 1])
@@ -134,13 +220,23 @@ def login_page():
             if submitted:
                 current_users = load_users()
                 if username in current_users and verify_password(password, current_users[username]['password']):
-                    st.session_state['authenticated'] = True
-                    st.session_state['user'] = username
-                    st.session_state['role'] = current_users[username]['role']
-                    st.session_state['name'] = current_users[username]['name']
-                    st.session_state['access'] = current_users[username].get('access', [])
-                    st.success(f"Welcome {current_users[username]['name']}!")
-                    time.sleep(0.5); st.rerun()
+                    u_rec = current_users[username]
+                    if not bool(u_rec.get('active', True)):
+                        st.error("❌ Account is disabled. Contact Admin.")
+                    elif str(u_rec.get('expires_on', '')).strip() and time.strftime('%Y-%m-%d') > str(u_rec.get('expires_on', '')).strip():
+                        st.error("❌ Account access expired. Contact Admin.")
+                    else:
+                        st.session_state['authenticated'] = True
+                        st.session_state['user'] = username
+                        st.session_state['role'] = u_rec['role']
+                        st.session_state['name'] = u_rec['name']
+                        st.session_state['access'] = u_rec.get('access', [])
+                        st.session_state['subtab_access'] = u_rec.get('subtab_access', _all_subtabs_flat())
+                        st.session_state['allowed_outlets'] = u_rec.get('allowed_outlets', [])
+                        st.session_state['allowed_segments'] = u_rec.get('allowed_segments', [])
+                        _log_user_audit(username, 'LOGIN', username)
+                        st.success(f"Welcome {u_rec['name']}!")
+                        time.sleep(0.5); st.rerun()
                 else: st.error("❌ Invalid Credentials")
 
 if 'authenticated' not in st.session_state: st.session_state['authenticated'] = False
@@ -415,50 +511,164 @@ else:
             if st.button("🚪 Logout", use_container_width=True):
                 st.session_state['authenticated'] = False; st.rerun()
 
-        # --- ADMIN ONLY: CREATE USERS & ASSIGN SPECIFIC TAB PERMISSIONS ---
+        # --- ADMIN ONLY: SIDEBAR USER & SUB-TAB PERMISSION MANAGER ---
         if st.session_state.get('role') == 'admin':
+            st.markdown("---")
             with st.expander("👥 User & Permission Manager (Admin)", expanded=False):
-                u_tab1, u_tab2 = st.tabs(["➕ Create / Edit User", "🗑️ Manage Users"])
+                u_tab1, u_tab2, u_tab3 = st.tabs(["➕ Create / Edit User", "🛠️ Manage / Reset", "📜 Audit Log"])
                 all_users_dict = load_users()
 
                 with u_tab1:
-                    with st.form("admin_create_user_form"):
-                        new_u_id = st.text_input("Username (Login ID):", placeholder="e.g. ramana_asm").strip().lower()
-                        new_u_name = st.text_input("Full Name:", placeholder="e.g. Ramana Reddy (ASM)").strip()
-                        new_u_pass = st.text_input("Password:", type="password", placeholder="Set login password")
-                        new_u_role = st.selectbox("Role:", ["staff", "manager", "admin"])
-                        selected_perms = st.multiselect(
-                            "Allowed Tabs (Select only required tabs):",
-                            options=ALL_MODULES,
-                            default=["Dashboard", "DSR Executive View"]
+                    edit_mode_u = st.selectbox(
+                        "Select Existing User to Edit (Or Create New):",
+                        ["-- Create New User --"] + list(all_users_dict.keys()),
+                        key="adm_u_edit_sel"
+                    )
+                    base_u = all_users_dict.get(edit_mode_u, {}) if edit_mode_u != "-- Create New User --" else {}
+                    preset_choice = st.selectbox(
+                        "Role / Designation Preset:",
+                        [
+                            "Custom", "GM", "CEO", "COO",
+                            "ASM / SM", "RTO Executive", "Accounts / Margin Auditor",
+                            "F&I Executive", "Sales Consultant (FSC)"
+                        ],
+                        key="adm_u_preset_sel"
+                    )
+                    preset_map = {
+                        "Custom": (
+                            base_u.get("role", "staff"),
+                            base_u.get("access", ALL_MODULES),
+                            _all_subtabs_flat()
+                        ),
+                        "GM": ("manager", ALL_MODULES, _all_subtabs_flat()),
+                        "CEO": ("manager", ALL_MODULES, _all_subtabs_flat()),
+                        "COO": ("manager", ALL_MODULES, _all_subtabs_flat()),
+                        "ASM / SM": ("manager", ["Dashboard", "Performance & Profitability", "All Report", "Sale Analysis", "DSR Executive View"], _all_subtabs_flat()),
+                        "RTO Executive": ("staff", ["Dashboard", "Compliance & RTO Tracker"], {"Compliance & RTO Tracker": SUBTAB_CATALOG["Compliance & RTO Tracker"]}),
+                        "Accounts / Margin Auditor": ("manager", ["Dashboard", "Financial Reports", "OEM Pending Analysis", "Performance & Profitability"], _all_subtabs_flat()),
+                        "F&I Executive": ("staff", ["Dashboard", "F&I Payout Tracker", "Performance & Profitability"], {"F&I Payout Tracker": SUBTAB_CATALOG["F&I Payout Tracker"], "Performance & Profitability": ["🏆 1. Rankings, Targets vs ACH & F&I Scorecard"]}),
+                        "Sales Consultant (FSC)": ("staff", ["Dashboard", "Performance & Profitability", "Sale Analysis"], {"Performance & Profitability": ["🏆 1. Rankings, Targets vs ACH & F&I Scorecard", "🌍 2. 360° Deep-Dive Profile (FSC / ASM / SM / Outlet / Segment)"]})
+                    }
+                    d_role, d_tabs, d_sub_map = preset_map[preset_choice]
+
+                    with st.form("admin_create_edit_user_form"):
+                        new_u_id = st.text_input(
+                            "Username / Login ID:",
+                            value="" if edit_mode_u == "-- Create New User --" else edit_mode_u,
+                            placeholder="e.g. gm_vizag, ceo_ampl, coo_ops"
+                        ).strip().lower()
+                        new_u_name = st.text_input(
+                            "Full Name:",
+                            value=str(base_u.get("name", "")),
+                            placeholder="e.g. Suresh K (GM)"
+                        ).strip()
+                        new_u_pass = st.text_input(
+                            "Password (Blank keeps current when editing):",
+                            type="password",
+                            placeholder="Set or reset password"
                         )
+                        r_list = ["staff", "manager", "gm", "coo", "ceo", "admin"]
+                        default_r = preset_choice.lower() if preset_choice in ["GM", "CEO", "COO"] else d_role
+                        new_u_role = st.selectbox("Role / Designation:", r_list, index=r_list.index(default_r) if default_r in r_list else 0)
+                        is_act_u = st.checkbox("Account Active", value=bool(base_u.get("active", True)))
+                        exp_dt_str = st.text_input("Access Expiry Date (YYYY-MM-DD or blank):", value=str(base_u.get("expires_on", ""))).strip()
+
+                        selected_perms = st.multiselect(
+                            "Allowed Main Tabs:",
+                            options=ALL_MODULES,
+                            default=[t for t in d_tabs if t in ALL_MODULES] or ["Dashboard"]
+                        )
+
+                        chosen_subtabs = {}
+                        for t_sub in [t for t in selected_perms if t in SUBTAB_CATALOG]:
+                            if new_u_role != "admin":
+                                opts_s = SUBTAB_CATALOG[t_sub]
+                                if preset_choice == "Custom":
+                                    def_s = list(opts_s)
+                                else:
+                                    def_s = [s for s in d_sub_map.get(t_sub, opts_s) if s in opts_s] or list(opts_s)
+                                chosen_subtabs[t_sub] = st.multiselect(
+                                    f"↳ Sub-Tabs ({t_sub}):",
+                                    options=opts_s,
+                                    default=def_s,
+                                    key=f"adm_sub_{edit_mode_u}_{preset_choice}_{t_sub}"
+                                )
+
                         if st.form_submit_button("💾 Save User & Permissions", type="primary", use_container_width=True):
-                            if not new_u_id or not new_u_name or not new_u_pass:
-                                st.warning("⚠️ Username, Name, and Password are required.")
+                            if not new_u_id or not new_u_name:
+                                st.warning("⚠️ Username and Full Name are required.")
+                            elif edit_mode_u == "-- Create New User --" and not new_u_pass:
+                                st.warning("⚠️ Password is required for a new user.")
                             else:
+                                pw_changed = bool(new_u_pass)
+                                if new_u_pass:
+                                    pw_h = hash_password(new_u_pass)
+                                elif edit_mode_u in all_users_dict and "password" in all_users_dict[edit_mode_u]:
+                                    pw_h = all_users_dict[edit_mode_u]["password"]
+                                else:
+                                    pw_h = hash_password("changeme123")
+
+                                if edit_mode_u != "-- Create New User --" and edit_mode_u != new_u_id and edit_mode_u != "admin" and edit_mode_u in all_users_dict:
+                                    del all_users_dict[edit_mode_u]
+
+                                final_acc = ALL_MODULES if new_u_role == "admin" else (selected_perms or ["Dashboard"])
                                 all_users_dict[new_u_id] = {
-                                    "password": hash_password(new_u_pass),
+                                    "password": pw_h,
                                     "role": new_u_role,
                                     "name": new_u_name,
-                                    "access": ALL_MODULES if new_u_role == "admin" else selected_perms
+                                    "active": bool(is_act_u),
+                                    "expires_on": exp_dt_str,
+                                    "allowed_outlets": [] if new_u_role in ["admin", "ceo", "coo", "gm"] else base_u.get("allowed_outlets", []),
+                                    "allowed_segments": [] if new_u_role in ["admin", "ceo", "coo", "gm"] else base_u.get("allowed_segments", []),
+                                    "access": final_acc,
+                                    "subtab_access": _all_subtabs_flat() if new_u_role == "admin" else chosen_subtabs
                                 }
                                 save_users(all_users_dict)
-                                st.success(f"✅ User '{new_u_id}' saved with {len(selected_perms)} tab permissions!")
-                                time.sleep(0.8)
+                                _log_user_audit(
+                                    st.session_state.get("user", "admin"),
+                                    "PASSWORD_RESET_AND_SAVE" if pw_changed else "SAVE_USER",
+                                    new_u_id,
+                                    f"role={new_u_role}, tabs={len(final_acc)}, active={is_act_u}"
+                                )
+                                st.success(f"✅ Saved user '{new_u_id}'!")
+                                time.sleep(0.6)
                                 st.rerun()
 
                 with u_tab2:
                     for u_key, u_info in list(all_users_dict.items()):
-                        st.markdown(f"**{u_info.get('name')}** (`{u_key}`) — Role: `{u_info.get('role').upper()}`")
+                        st.markdown(f"**{u_info.get('name')}** (`{u_key}`) — Role: `{u_info.get('role', 'staff').upper()}` | Active: `{u_info.get('active', True)}`")
                         st.caption(f"Tabs: {', '.join(u_info.get('access', []))}")
                         if u_key != "admin":
-                            if st.button(f"🗑️ Delete {u_key}", key=f"del_usr_{u_key}"):
-                                del all_users_dict[u_key]
-                                save_users(all_users_dict)
-                                st.success(f"Deleted {u_key}")
-                                time.sleep(0.5)
-                                st.rerun()
+                            c_a1, c_a2 = st.columns(2)
+                            with c_a1:
+                                if st.button("🔁 Toggle Active", key=f"adm_tog_{u_key}", use_container_width=True):
+                                    all_users_dict[u_key]["active"] = not bool(u_info.get("active", True))
+                                    save_users(all_users_dict)
+                                    _log_user_audit(st.session_state.get("user", "admin"), "TOGGLE_ACTIVE", u_key)
+                                    st.rerun()
+                            with c_a2:
+                                if st.button("🗑️ Delete", key=f"adm_del_{u_key}", use_container_width=True):
+                                    del all_users_dict[u_key]
+                                    save_users(all_users_dict)
+                                    _log_user_audit(st.session_state.get("user", "admin"), "DELETE_USER", u_key)
+                                    st.rerun()
                         st.markdown("---")
+
+                with u_tab3:
+                    if os.path.exists(USER_AUDIT_LOG_FILE):
+                        try:
+                            with open(USER_AUDIT_LOG_FILE, "r", encoding="utf-8") as fa_r:
+                                l_data = json.load(fa_r)
+                            if l_data:
+                                st.dataframe(pd.DataFrame(l_data).tail(30), use_container_width=True, hide_index=True)
+                            else:
+                                st.info("No audit logs yet.")
+                        except Exception:
+                            st.info("No audit logs yet.")
+                    else:
+                        st.info("No audit logs yet.")
+
+                        
 
     def to_excel(df):
         output = io.BytesIO()
@@ -540,6 +750,14 @@ else:
             df = raw_df.loc[mask].copy()
         else:
             df = raw_df.copy()
+
+        if st.session_state.get('role') != 'admin':
+            _u_outs = st.session_state.get('allowed_outlets', [])
+            _u_segs = st.session_state.get('allowed_segments', [])
+            if _u_outs and 'Outlet' in df.columns:
+                df = df[df['Outlet'].astype(str).isin(_u_outs)].copy()
+            if _u_segs and 'Segment' in df.columns:
+                df = df[df['Segment'].astype(str).str.upper().isin([str(x).upper() for x in _u_segs])].copy()
 
         # ==========================================
         # 1. ADVANCED DASHBOARD TAB (CEO DASHBOARD)
