@@ -154,8 +154,11 @@ SUBTAB_CATALOG = {
         "📥 5. Complete RTO Audit Ledger & Multi-Sheet Workbook"
     ],
     "F&I Payout Tracker": [
-        "💳 Finance Tracker",
-        "🛡️ Insurance Tracker"
+        "💳 1. Finance & Bank Payout Command",
+        "🛡️ 2. Insurance & Policy Analytics",
+        "🏆 3. Team & Outlet F&I Scorecard (Rankings)",
+        "📈 4. Month-on-Month F&I Trend",
+        "🔍 5. Vehicle Audit Ledger & Master Workbook"
     ],
     "All Report": [
         "🏆 Leaderboard",
@@ -735,7 +738,7 @@ else:
     header_html = f"""
     <div style="display: flex; justify-content: space-between; align-items: center; padding: 15px; background: linear-gradient(90deg, #f8f9fa, #e6f2ff); border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
         <div style="flex: 1; text-align: left;">{logo_left_html}</div>
-        <div style="flex: 6; text-align: center;"><h1 style="margin: 0; font-size: 32px; color: #1E3A8A; font-weight: 700;">🚗 Vehicle Sales Corporate Dashboard</h1></div>
+        <div style="flex: 6; text-align: center;"><h1 style="margin: 0; font-size: 32px; color: #1E3A8A; font-weight: 700;">🚗 Automotive Manufacturers Pvt Ltd Vizag</h1></div>
         <div style="flex: 1; text-align: right;">{logo_right_html}</div>
     </div>
     """
@@ -4037,56 +4040,571 @@ else:
 
                     
         # ==========================================
-        # 7. F&I PAYOUT TRACKER 
+        # 7. F&I PAYOUT & PENETRATION COMMAND CENTER (ONE REPORT POWERED)
         # ==========================================
         elif selected_tab == "F&I Payout Tracker":
-            st.header("🏦 Finance & Insurance Commission Tracker")
-            st.write("Track pending commission payouts from Banks and Insurance companies for In-House cases.")
-            
-            fin_df = df.copy()
-            fi_t1, fi_t2 = st.tabs(["💳 Finance Tracker", "🛡️ Insurance Tracker"])
-            
-            with fi_t1:
-                has_fin = 'FINANCE IN/OUT' in fin_df.columns
-                has_payout = 'Finance Payout receivable' in fin_df.columns
-                
-                if has_fin and has_payout:
-                    in_house_fin = fin_df[fin_df['FINANCE IN/OUT'].astype(str).str.strip().str.upper() == 'IN HOUSE'].copy()
-                    in_house_fin['Finance Payout receivable'] = pd.to_numeric(in_house_fin['Finance Payout receivable'], errors='coerce').fillna(0)
-                    
-                    tot_fin_payout = in_house_fin['Finance Payout receivable'].sum()
-                    st.info(f"**Total Finance Payout Receivable:** ₹ {format_lakhs(tot_fin_payout)}")
-                    
-                    bank_col = 'Name of the Financier' if 'Name of the Financier' in in_house_fin.columns else None
-                    if bank_col:
-                        payout_by_bank = in_house_fin.groupby(bank_col)['Finance Payout receivable'].sum().reset_index().sort_values('Finance Payout receivable', ascending=False)
-                        fig_bank = px.bar(payout_by_bank, x=bank_col, y='Finance Payout receivable', title="Pending Payouts by Bank", text_auto=True)
-                        st.plotly_chart(fig_bank, use_container_width=True)
-                        
-                    st.subheader("Detailed Finance Payout List")
-                    show_fin_cols = [c for c in ['Chassis No.', 'Customer Name', 'Invoice Date', bank_col, 'Loan Amount', '% of payout', 'Finance Payout receivable'] if c in in_house_fin.columns]
-                    st.dataframe(in_house_fin[show_fin_cols].style.format({'Finance Payout receivable': lambda x: f"₹ {format_lakhs(x)}"}), use_container_width=True)
-                else:
-                    st.warning("Finance Payout tracking columns not available.")
-            
-            with fi_t2:
-                if 'INSURANCE IN/OUT' in fin_df.columns:
-                    in_house_ins = fin_df[fin_df['INSURANCE IN/OUT'].astype(str).str.strip().str.upper() == 'IN HOUSE'].copy()
-                    st.info(f"**Total In-House Insurance Policies:** {len(in_house_ins)}")
-                    
-                    ins_comp_col = 'Insurance Company Name' if 'Insurance Company Name' in in_house_ins.columns else None
-                    if ins_comp_col:
-                        pol_by_comp = in_house_ins[ins_comp_col].replace('', 'UNKNOWN').fillna('UNKNOWN').value_counts().reset_index()
-                        pol_by_comp.columns = [ins_comp_col, 'Policy Count']
-                        fig_ins = px.bar(pol_by_comp, x=ins_comp_col, y='Policy Count', title="Policies by Insurance Company", text_auto=True)
-                        st.plotly_chart(fig_ins, use_container_width=True)
-                        
-                    st.subheader("Detailed In-House Insurance List")
-                    show_ins_cols = [c for c in ['Chassis No.', 'Customer Name', 'Invoice Date', ins_comp_col, 'Policy NO', 'INS DISCOUNT %'] if c in in_house_ins.columns]
-                    st.dataframe(in_house_ins[show_ins_cols], use_container_width=True)
-                else:
-                    st.warning("Insurance tracking columns not available.")
+            def _parse_excel_pct_series(series: pd.Series) -> pd.Series:
+                """Normalize ONE REPORT percentage columns where values may be decimals
+                (0.02 -> 2.0%, 0.65 -> 65.0%), percentage strings ('2.25%', '70%'),
+                numbers, or non-numeric markers ('STAFF', '%', blanks)."""
+                parsed = []
+                for val in series:
+                    if pd.isna(val):
+                        parsed.append(np.nan)
+                        continue
+                    if isinstance(val, str):
+                        s = val.strip()
+                        if not s or s.lower() in {"nan", "none", "na", "n/a", "-", "nil"}:
+                            parsed.append(np.nan)
+                            continue
+                        has_pct = "%" in s
+                        s_clean = s.replace("%", "").replace(",", "").strip()
+                        try:
+                            num = float(s_clean)
+                        except ValueError:
+                            parsed.append(np.nan)
+                            continue
+                        parsed.append(num if has_pct else (num * 100.0 if abs(num) <= 1.0 else num))
+                    else:
+                        try:
+                            num = float(val)
+                        except (TypeError, ValueError):
+                            parsed.append(np.nan)
+                            continue
+                        parsed.append(num * 100.0 if abs(num) <= 1.0 else num)
+                return pd.Series(parsed, index=series.index, dtype="float64")
 
+            def _calc_finance_pct_metrics(d_fin: pd.DataFrame) -> dict:
+                pct_s = _parse_excel_pct_series(d_fin["% of payout"]) if "% of payout" in d_fin.columns else pd.Series(np.nan, index=d_fin.index)
+                loan_s = pd.to_numeric(d_fin["Loan Amount"], errors="coerce") if "Loan Amount" in d_fin.columns else pd.Series(np.nan, index=d_fin.index)
+                pay_s = pd.to_numeric(d_fin["Finance Payout receivable"], errors="coerce") if "Finance Payout receivable" in d_fin.columns else pd.Series(0.0, index=d_fin.index)
+
+                active_mask = pct_s > 0
+                avg_decl_active = float(pct_s[active_mask].mean()) if active_mask.any() else 0.0
+                avg_decl_all = float(pct_s.mean()) if pct_s.notna().any() else 0.0
+
+                w_mask = active_mask & loan_s.gt(0) & pay_s.notna()
+                loan_weighted_pct = (
+                    float((pay_s[w_mask].sum() / loan_s[w_mask].sum()) * 100.0)
+                    if w_mask.any() and loan_s[w_mask].sum() > 0
+                    else 0.0
+                )
+
+                return {
+                    "pct_clean": pct_s,
+                    "avg_decl_active": avg_decl_active,
+                    "avg_decl_all": avg_decl_all,
+                    "loan_weighted_pct": loan_weighted_pct,
+                    "active_cnt": int(active_mask.sum()),
+                    "valid_cnt": int(pct_s.notna().sum()),
+                }
+
+            def _calc_insurance_pct_metrics(d_ins: pd.DataFrame) -> dict:
+                disc_s = _parse_excel_pct_series(d_ins["INS DISCOUNT %"]) if "INS DISCOUNT %" in d_ins.columns else pd.Series(np.nan, index=d_ins.index)
+                active_mask = disc_s > 0
+                return {
+                    "disc_clean": disc_s,
+                    "avg_disc_active": float(disc_s[active_mask].mean()) if active_mask.any() else 0.0,
+                    "avg_disc_all": float(disc_s.mean()) if disc_s.notna().any() else 0.0,
+                    "active_cnt": int(active_mask.sum()),
+                    "valid_cnt": int(disc_s.notna().sum()),
+                }
+
+            st.header("🏦 Finance & Insurance Command Center — Penetration, Payouts & Premium Analytics")
+            st.info("💡 Powered directly by **ONE REPORT** (`FINANCE IN/OUT`, `Loan Amount`, `% of payout`, `Finance Payout receivable`, `INSURANCE IN/OUT`, `IDV`, `OD PREMIUM`, `PREMIUM`, `INS DISCOUNT %`) across Outlets, Banks, Insurers, and Sales Teams.")
+
+            fi_base = df.copy()
+            fi_base["Month_Lbl"] = fi_base["Invoice Date"].dt.strftime("%b-%Y") if "Invoice Date" in fi_base.columns else "Unknown"
+            fi_base["Month_Sort"] = fi_base["Invoice Date"].dt.to_period("M").astype(str) if "Invoice Date" in fi_base.columns else "Unknown"
+
+            for cat_c, def_s in [
+                ("Segment", "PV"), ("Outlet", "Unknown"), ("SM", "Unknown"), ("ASM", "Unknown"),
+                ("Sales Consultant Name", "Unknown"), ("Model", "Unknown"),
+                ("FINANCE IN/OUT", "UNKNOWN"), ("Name of the Financier", "UNKNOWN"),
+                ("INSURANCE IN/OUT", "UNKNOWN"), ("Insurance Company Name", "UNKNOWN"),
+                ("Policy NO", "")
+            ]:
+                if cat_c not in fi_base.columns:
+                    fi_base[cat_c] = def_s
+                fi_base[cat_c] = fi_base[cat_c].fillna(def_s).astype(str).str.strip().replace({"": def_s, "nan": def_s, "None": def_s, "NAN": def_s})
+
+            for num_c in [
+                "Sale Invoice Amount With GST", "Loan Amount", "% of payout",
+                "Finance Payout receivable", "IDV", "OD PREMIUM", "PREMIUM", "INS DISCOUNT %"
+            ]:
+                if num_c not in fi_base.columns:
+                    fi_base[num_c] = 0.0
+                fi_base[num_c] = pd.to_numeric(fi_base[num_c], errors="coerce").fillna(0.0)
+
+            fi_base["Fin_Type_Norm"] = fi_base["FINANCE IN/OUT"].str.upper()
+            fi_base["Ins_Type_Norm"] = fi_base["INSURANCE IN/OUT"].str.upper()
+
+            fi_base["Is_Fin_In"] = (fi_base["Fin_Type_Norm"] == "IN HOUSE").astype(int)
+            fi_base["Is_Fin_Out"] = (fi_base["Fin_Type_Norm"] == "OUT HOUSE").astype(int)
+            fi_base["Is_Fin_Cash"] = fi_base["Fin_Type_Norm"].isin(["OWN FUNDS", "LEASE"]).astype(int)
+            fi_base["Is_Fin_Eligible"] = (fi_base["Is_Fin_In"] + fi_base["Is_Fin_Out"]).astype(int)
+
+            fi_base["Is_Ins_In"] = (fi_base["Ins_Type_Norm"] == "IN HOUSE").astype(int)
+            fi_base["Is_Ins_Out"] = (fi_base["Ins_Type_Norm"] == "OUT HOUSE").astype(int)
+            fi_base["Is_Ins_Eligible"] = (fi_base["Is_Ins_In"] + fi_base["Is_Ins_Out"]).astype(int)
+
+            with st.expander("🔍 F&I Multi-Dimensional Slicer (Month, Outlet, Segment, SM, ASM, Consultant, Model, Bank, Insurer)", expanded=True):
+                fs1, fs2, fs3, fs4 = st.columns(4)
+                with fs1:
+                    sel_fi_months = st.multiselect("📅 Invoice Month:", sorted(fi_base["Month_Lbl"].unique().tolist()), key="fi_m_sel")
+                    sel_fi_segs = st.multiselect("🚗 Segment:", sorted(fi_base["Segment"].unique().tolist()), key="fi_seg_sel")
+                with fs2:
+                    sel_fi_outs = st.multiselect("🏢 Outlet:", sorted(fi_base["Outlet"].unique().tolist()), key="fi_out_sel")
+                    sel_fi_mods = st.multiselect("🚙 Model:", sorted(fi_base["Model"].unique().tolist()), key="fi_mod_sel")
+                with fs3:
+                    sel_fi_sms = st.multiselect("🕴️ Sales Manager (SM):", sorted(fi_base["SM"].unique().tolist()), key="fi_sm_sel")
+                    sel_fi_asms = st.multiselect("👔 ASM:", sorted(fi_base["ASM"].unique().tolist()), key="fi_asm_sel")
+                with fs4:
+                    sel_fi_fscs = st.multiselect("👨‍💼 Sales Consultant (FSC):", sorted(fi_base["Sales Consultant Name"].unique().tolist()), key="fi_fsc_sel")
+                    sel_fi_banks = st.multiselect("🏦 Financier / Bank:", sorted([b for b in fi_base["Name of the Financier"].unique().tolist() if b != "UNKNOWN"]), key="fi_bank_sel")
+                sel_fi_ins_cos = st.multiselect("🛡️ Insurance Company:", sorted([i for i in fi_base["Insurance Company Name"].unique().tolist() if i != "UNKNOWN"]), key="fi_insco_sel")
+
+            fi_df = fi_base.copy()
+            if sel_fi_months: fi_df = fi_df[fi_df["Month_Lbl"].isin(sel_fi_months)]
+            if sel_fi_segs: fi_df = fi_df[fi_df["Segment"].isin(sel_fi_segs)]
+            if sel_fi_outs: fi_df = fi_df[fi_df["Outlet"].isin(sel_fi_outs)]
+            if sel_fi_mods: fi_df = fi_df[fi_df["Model"].isin(sel_fi_mods)]
+            if sel_fi_sms: fi_df = fi_df[fi_df["SM"].isin(sel_fi_sms)]
+            if sel_fi_asms: fi_df = fi_df[fi_df["ASM"].isin(sel_fi_asms)]
+            if sel_fi_fscs: fi_df = fi_df[fi_df["Sales Consultant Name"].isin(sel_fi_fscs)]
+            if sel_fi_banks: fi_df = fi_df[fi_df["Name of the Financier"].isin(sel_fi_banks)]
+            if sel_fi_ins_cos: fi_df = fi_df[fi_df["Insurance Company Name"].isin(sel_fi_ins_cos)]
+
+            tot_cars_fi = len(fi_df)
+            fin_in_df = fi_df[fi_df["Is_Fin_In"] == 1].copy()
+            fin_out_df = fi_df[fi_df["Is_Fin_Out"] == 1].copy()
+            fin_cash_cnt = int(fi_df["Is_Fin_Cash"].sum())
+            fin_in_cnt = len(fin_in_df)
+            fin_out_cnt = len(fin_out_df)
+            fin_elig_cnt = fin_in_cnt + fin_out_cnt
+            fin_pen_pct = (fin_in_cnt / fin_elig_cnt * 100.0) if fin_elig_cnt > 0 else 0.0
+
+            fin_stats = _calc_finance_pct_metrics(fin_in_df)
+            fin_in_df["Payout_Pct_Clean"] = fin_stats["pct_clean"]
+
+            tot_loan_amt = float(fin_in_df["Loan Amount"].sum())
+            tot_inv_fin_in = float(fin_in_df["Sale Invoice Amount With GST"].sum())
+            avg_ltv_pct = (tot_loan_amt / tot_inv_fin_in * 100.0) if tot_inv_fin_in > 0 else 0.0
+            tot_fin_payout = float(fin_in_df["Finance Payout receivable"].sum())
+            eff_payout_pct = (tot_fin_payout / tot_loan_amt * 100.0) if tot_loan_amt > 0 else 0.0
+            avg_payout_per_case = (tot_fin_payout / fin_in_cnt) if fin_in_cnt > 0 else 0.0
+
+            ins_in_df = fi_df[fi_df["Is_Ins_In"] == 1].copy()
+            ins_out_df = fi_df[fi_df["Is_Ins_Out"] == 1].copy()
+            ins_in_cnt = len(ins_in_df)
+            ins_out_cnt = len(ins_out_df)
+            ins_elig_cnt = ins_in_cnt + ins_out_cnt
+            ins_pen_pct = (ins_in_cnt / ins_elig_cnt * 100.0) if ins_elig_cnt > 0 else 0.0
+
+            ins_stats = _calc_insurance_pct_metrics(ins_in_df)
+            ins_in_df["Disc_Pct_Clean"] = ins_stats["disc_clean"]
+
+            tot_idv_amt = float(ins_in_df["IDV"].sum())
+            tot_od_prem = float(ins_in_df["OD PREMIUM"].sum())
+            tot_gross_prem = float(ins_in_df["PREMIUM"].sum())
+            avg_prem_per_car = (tot_gross_prem / ins_in_cnt) if ins_in_cnt > 0 else 0.0
+            avg_ins_disc = ins_stats["avg_disc_active"]
+
+            st.markdown(f"""
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap:12px; margin:10px 0 18px 0;">
+                <div style="background:#eff6ff; padding:14px; border-radius:10px; border-left:4px solid #1d4ed8; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                    <div style="font-size:11px; color:#1e40af; font-weight:700;">💳 FINANCE PENETRATION</div>
+                    <div style="font-size:22px; font-weight:800; color:#1e3a8a;">{fin_pen_pct:.1f}%</div>
+                    <div style="font-size:11px; color:#1d4ed8;">IN: {format_lakhs(fin_in_cnt)} | OUT: {format_lakhs(fin_out_cnt)} | Cash: {format_lakhs(fin_cash_cnt)}</div>
+                </div>
+                <div style="background:#f0fdf4; padding:14px; border-radius:10px; border-left:4px solid #16a34a; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                    <div style="font-size:11px; color:#166534; font-weight:700;">💰 FINANCE PAYOUT RECEIVABLE</div>
+                    <div style="font-size:20px; font-weight:800; color:#14532d;">₹ {format_lakhs(tot_fin_payout)}</div>
+                    <div style="font-size:11px; color:#15803d;">Eff. Payout: {eff_payout_pct:.2f}% | Avg/Case: ₹ {format_lakhs(avg_payout_per_case)}</div>
+                </div>
+                <div style="background:#ffffff; padding:14px; border-radius:10px; border-left:4px solid #0284c7; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                    <div style="font-size:11px; color:#0369a1; font-weight:700;">🏦 IN-HOUSE LOAN VOLUME</div>
+                    <div style="font-size:20px; font-weight:800; color:#0f172a;">₹ {format_lakhs(tot_loan_amt)}</div>
+                    <div style="font-size:11px; color:#0284c7;">Avg LTV: {avg_ltv_pct:.1f}% of Invoice</div>
+                </div>
+                <div style="background:#faf5ff; padding:14px; border-radius:10px; border-left:4px solid #7c3aed; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                    <div style="font-size:11px; color:#5b21b6; font-weight:700;">🛡️ INSURANCE PENETRATION</div>
+                    <div style="font-size:22px; font-weight:800; color:#4c1d95;">{ins_pen_pct:.1f}%</div>
+                    <div style="font-size:11px; color:#6d28d9;">IN: {format_lakhs(ins_in_cnt)} | OUT: {format_lakhs(ins_out_cnt)} (Total: {format_lakhs(tot_cars_fi)})</div>
+                </div>
+                <div style="background:#fffbeb; padding:14px; border-radius:10px; border-left:4px solid #d97706; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                    <div style="font-size:11px; color:#92400e; font-weight:700;">📄 INSURANCE GROSS PREMIUM</div>
+                    <div style="font-size:20px; font-weight:800; color:#78350f;">₹ {format_lakhs(tot_gross_prem)}</div>
+                    <div style="font-size:11px; color:#b45309;">OD: ₹ {format_lakhs(tot_od_prem)} | Avg/Car: ₹ {format_lakhs(avg_prem_per_car)}</div>
+                </div>
+                <div style="background:#f8fafc; padding:14px; border-radius:10px; border-left:4px solid #475569; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+                    <div style="font-size:11px; color:#334155; font-weight:700;">🏷️ TOTAL IDV & AVG DISC</div>
+                    <div style="font-size:20px; font-weight:800; color:#0f172a;">₹ {format_lakhs(tot_idv_amt)}</div>
+                    <div style="font-size:11px; color:#475569;">Avg Ins Disc (>0): {avg_ins_disc:.1f}% (All: {ins_stats['avg_disc_all']:.1f}%)</div>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+            fi_sub_names = get_allowed_subtabs(
+                "F&I Payout Tracker",
+                [
+                    "💳 1. Finance & Bank Payout Command",
+                    "🛡️ 2. Insurance & Policy Analytics",
+                    "🏆 3. Team & Outlet F&I Scorecard (Rankings)",
+                    "📈 4. Month-on-Month F&I Trend",
+                    "🔍 5. Vehicle Audit Ledger & Master Workbook"
+                ]
+            )
+            fi_tabs = st.tabs(fi_sub_names)
+            fi_tab_map = dict(zip(fi_sub_names, fi_tabs))
+
+            # =========================================================================
+            # SUB-TAB 1: FINANCE & BANK PAYOUT COMMAND
+            # =========================================================================
+            if "💳 1. Finance & Bank Payout Command" in fi_tab_map:
+                with fi_tab_map["💳 1. Finance & Bank Payout Command"]:
+                    st.subheader("💳 Bank / Financier-Wise In-House Volume, LTV & Commission Receivable")
+                    if fin_in_df.empty:
+                        st.warning("⚠️ No In-House Finance cases found for the selected filters.")
+                    else:
+                        bank_grp = fin_in_df.groupby("Name of the Financier", as_index=False).agg(
+                            Cases=("Chassis No.", "count"),
+                            Invoice_Value=("Sale Invoice Amount With GST", "sum"),
+                            Loan_Amount=("Loan Amount", "sum"),
+                            Active_Payout_Pct_Avg=("Payout_Pct_Clean", lambda s: float(s[s > 0].mean()) if (s > 0).any() else 0.0),
+                            All_Valid_Payout_Pct_Avg=("Payout_Pct_Clean", lambda s: float(s.mean()) if s.notna().any() else 0.0),
+                            Payout_Receivable=("Finance Payout receivable", "sum"),
+                            Missing_Payout_Cases=("Finance Payout receivable", lambda s: int((s <= 0).sum()))
+                        ).sort_values("Payout_Receivable", ascending=False)
+
+                        bank_grp["Share_%"] = (bank_grp["Cases"] / fin_in_cnt * 100.0) if fin_in_cnt > 0 else 0.0
+                        bank_grp["Avg_Loan_Size"] = np.where(bank_grp["Cases"] > 0, bank_grp["Loan_Amount"] / bank_grp["Cases"], 0.0)
+                        bank_grp["Loan_Weighted_Pct"] = np.where(
+                            bank_grp["Loan_Amount"] > 0,
+                            (bank_grp["Payout_Receivable"] / bank_grp["Loan_Amount"]) * 100.0,
+                            0.0
+                        )
+                        bank_grp["Avg_Payout_Case"] = np.where(bank_grp["Cases"] > 0, bank_grp["Payout_Receivable"] / bank_grp["Cases"], 0.0)
+
+                        gt_bk = pd.DataFrame([{
+                            "Name of the Financier": "GRAND TOTAL",
+                            "Cases": bank_grp["Cases"].sum(),
+                            "Share_%": 100.0,
+                            "Invoice_Value": bank_grp["Invoice_Value"].sum(),
+                            "Loan_Amount": bank_grp["Loan_Amount"].sum(),
+                            "Avg_Loan_Size": (bank_grp["Loan_Amount"].sum() / bank_grp["Cases"].sum()) if bank_grp["Cases"].sum() > 0 else 0.0,
+                            "Active_Payout_Pct_Avg": fin_stats["avg_decl_active"],
+                            "All_Valid_Payout_Pct_Avg": fin_stats["avg_decl_all"],
+                            "Loan_Weighted_Pct": (bank_grp["Payout_Receivable"].sum() / bank_grp["Loan_Amount"].sum() * 100.0) if bank_grp["Loan_Amount"].sum() > 0 else 0.0,
+                            "Payout_Receivable": bank_grp["Payout_Receivable"].sum(),
+                            "Avg_Payout_Case": (bank_grp["Payout_Receivable"].sum() / bank_grp["Cases"].sum()) if bank_grp["Cases"].sum() > 0 else 0.0,
+                            "Missing_Payout_Cases": bank_grp["Missing_Payout_Cases"].sum()
+                        }])
+                        bank_disp = pd.concat([bank_grp, gt_bk], ignore_index=True)
+
+                        st.dataframe(
+                            bank_disp.style.apply(
+                                lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Name of the Financier", "")) == "GRAND TOTAL" else "" for _ in r],
+                                axis=1
+                            ).format({
+                                "Cases": "{:.0f}", "Share_%": "{:.1f}%",
+                                "Invoice_Value": lambda x: f"₹ {format_lakhs(x)}",
+                                "Loan_Amount": lambda x: f"₹ {format_lakhs(x)}",
+                                "Avg_Loan_Size": lambda x: f"₹ {format_lakhs(x)}",
+                                "Active_Payout_Pct_Avg": "{:.2f}%",
+                                "All_Valid_Payout_Pct_Avg": "{:.2f}%",
+                                "Loan_Weighted_Pct": "{:.2f}%",
+                                "Payout_Receivable": lambda x: f"₹ {format_lakhs(x)}",
+                                "Avg_Payout_Case": lambda x: f"₹ {format_lakhs(x)}",
+                                "Missing_Payout_Cases": "{:.0f}"
+                            }),
+                            use_container_width=True
+                        )
+
+                        bc1, bc2 = st.columns(2)
+                        with bc1:
+                            fig_bk1 = px.bar(bank_grp, x="Name of the Financier", y="Payout_Receivable", text_auto=True, title="💰 Payout Receivable by Financier (₹)", color="Loan_Weighted_Pct", color_continuous_scale="Blues")
+                            st.plotly_chart(fig_bk1, use_container_width=True)
+                        with bc2:
+                            fig_bk2 = px.pie(bank_grp, values="Cases", names="Name of the Financier", hole=0.45, title="🏦 Bank Market Share (In-House Cases)")
+                            st.plotly_chart(fig_bk2, use_container_width=True)
+
+                        miss_pay_df = fin_in_df[fin_in_df["Finance Payout receivable"] <= 0].copy()
+                        if not miss_pay_df.empty:
+                            st.warning(f"🚨 **{len(miss_pay_df)} In-House Finance vehicles** have `₹ 0` / missing `Finance Payout receivable`! Review below:")
+                            mp_cols = [c for c in ["Invoice Date", "Chassis No.", "Customer Name", "Outlet", "Segment", "Model", "Sales Consultant Name", "Name of the Financier", "Loan Amount", "% of payout", "Finance Payout receivable"] if c in miss_pay_df.columns]
+                            st.dataframe(miss_pay_df[mp_cols], use_container_width=True)
+
+            # =========================================================================
+            # SUB-TAB 2: INSURANCE & POLICY ANALYTICS
+            # =========================================================================
+            if "🛡️ 2. Insurance & Policy Analytics" in fi_tab_map:
+                with fi_tab_map["🛡️ 2. Insurance & Policy Analytics"]:
+                    st.subheader("🛡️ Insurance Company-Wise Policies, IDV, OD Premium & Gross Premium")
+                    if ins_in_df.empty:
+                        st.warning("⚠️ No In-House Insurance policies found for the selected filters.")
+                    else:
+                        ins_grp = ins_in_df.groupby("Insurance Company Name", as_index=False).agg(
+                            Policies=("Chassis No.", "count"),
+                            Total_IDV=("IDV", "sum"),
+                            Total_OD_Premium=("OD PREMIUM", "sum"),
+                            Total_Gross_Premium=("PREMIUM", "sum"),
+                            Active_Discount_Pct_Avg=("Disc_Pct_Clean", lambda s: float(s[s > 0].mean()) if (s > 0).any() else 0.0),
+                            All_Valid_Discount_Pct_Avg=("Disc_Pct_Clean", lambda s: float(s.mean()) if s.notna().any() else 0.0),
+                            Missing_Policy_No=("Policy NO", lambda s: int(s.astype(str).str.strip().isin(["", "0", "0.0", "NAN", "NONE"]).sum()))
+                        ).sort_values("Policies", ascending=False)
+
+                        ins_grp["Share_%"] = (ins_grp["Policies"] / ins_in_cnt * 100.0) if ins_in_cnt > 0 else 0.0
+                        ins_grp["Avg_IDV"] = np.where(ins_grp["Policies"] > 0, ins_grp["Total_IDV"] / ins_grp["Policies"], 0.0)
+                        ins_grp["Avg_Premium"] = np.where(ins_grp["Policies"] > 0, ins_grp["Total_Gross_Premium"] / ins_grp["Policies"], 0.0)
+
+                        gt_ins = pd.DataFrame([{
+                            "Insurance Company Name": "GRAND TOTAL",
+                            "Policies": ins_grp["Policies"].sum(),
+                            "Share_%": 100.0,
+                            "Total_IDV": ins_grp["Total_IDV"].sum(),
+                            "Avg_IDV": (ins_grp["Total_IDV"].sum() / ins_grp["Policies"].sum()) if ins_grp["Policies"].sum() > 0 else 0.0,
+                            "Total_OD_Premium": ins_grp["Total_OD_Premium"].sum(),
+                            "Total_Gross_Premium": ins_grp["Total_Gross_Premium"].sum(),
+                            "Avg_Premium": (ins_grp["Total_Gross_Premium"].sum() / ins_grp["Policies"].sum()) if ins_grp["Policies"].sum() > 0 else 0.0,
+                            "Active_Discount_Pct_Avg": ins_stats["avg_disc_active"],
+                            "All_Valid_Discount_Pct_Avg": ins_stats["avg_disc_all"],
+                            "Missing_Policy_No": ins_grp["Missing_Policy_No"].sum()
+                        }])
+                        ins_disp = pd.concat([ins_grp, gt_ins], ignore_index=True)
+
+                        st.dataframe(
+                            ins_disp.style.apply(
+                                lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Insurance Company Name", "")) == "GRAND TOTAL" else "" for _ in r],
+                                axis=1
+                            ).format({
+                                "Policies": "{:.0f}", "Share_%": "{:.1f}%",
+                                "Total_IDV": lambda x: f"₹ {format_lakhs(x)}",
+                                "Avg_IDV": lambda x: f"₹ {format_lakhs(x)}",
+                                "Total_OD_Premium": lambda x: f"₹ {format_lakhs(x)}",
+                                "Total_Gross_Premium": lambda x: f"₹ {format_lakhs(x)}",
+                                "Avg_Premium": lambda x: f"₹ {format_lakhs(x)}",
+                                "Active_Discount_Pct_Avg": "{:.2f}%",
+                                "All_Valid_Discount_Pct_Avg": "{:.2f}%",
+                                "Missing_Policy_No": "{:.0f}"
+                            }),
+                            use_container_width=True
+                        )
+
+                        ic1, ic2 = st.columns(2)
+                        with ic1:
+                            fig_ic1 = px.bar(ins_grp, x="Insurance Company Name", y="Policies", text_auto=True, title="🛡️ Policies Issued by Insurance Company", color="Policies", color_continuous_scale="Purples")
+                            st.plotly_chart(fig_ic1, use_container_width=True)
+                        with ic2:
+                            fig_ic2 = px.bar(ins_grp, x="Insurance Company Name", y=["Total_OD_Premium", "Total_Gross_Premium"], barmode="group", title="📄 OD Premium vs Total Gross Premium (₹)")
+                            st.plotly_chart(fig_ic2, use_container_width=True)
+
+            # =========================================================================
+            # SUB-TAB 3: TEAM & OUTLET F&I SCORECARD (RANKINGS)
+            # =========================================================================
+            if "🏆 3. Team & Outlet F&I Scorecard (Rankings)" in fi_tab_map:
+                with fi_tab_map["🏆 3. Team & Outlet F&I Scorecard (Rankings)"]:
+                    st.subheader("🏆 Team, Outlet & Model F&I Penetration & Commission Leaderboard")
+                    sc_dim_choice = st.radio(
+                        "Group Scorecard By:",
+                        ["🏢 Outlet Wise", "🚗 Segment Wise", "🕴️ SM Wise", "👔 ASM Wise", "👨‍💼 FSC Wise", "🚙 Model Wise"],
+                        horizontal=True, key="fi_sc_dim_rad"
+                    )
+                    dim_map_fi = {
+                        "🏢 Outlet Wise": ["Outlet"],
+                        "🚗 Segment Wise": ["Segment"],
+                        "🕴️ SM Wise": ["SM", "Segment"],
+                        "👔 ASM Wise": ["ASM", "SM", "Segment"],
+                        "👨‍💼 FSC Wise": ["Sales Consultant Name", "Outlet", "ASM", "Segment"],
+                        "🚙 Model Wise": ["Model", "Segment"]
+                    }
+                    g_fi_cols = dim_map_fi[sc_dim_choice]
+
+                    if fi_df.empty:
+                        st.info("ℹ️ No records in current filter.")
+                    else:
+                        sc_fi = fi_df.groupby(g_fi_cols, as_index=False).agg(
+                            Total_Cars=("Chassis No.", "count"),
+                            Fin_In=("Is_Fin_In", "sum"),
+                            Fin_Out=("Is_Fin_Out", "sum"),
+                            Fin_Elig=("Is_Fin_Eligible", "sum"),
+                            Loan_Volume=("Loan Amount", "sum"),
+                            Fin_Payout=("Finance Payout receivable", "sum"),
+                            Ins_In=("Is_Ins_In", "sum"),
+                            Ins_Out=("Is_Ins_Out", "sum"),
+                            Ins_Elig=("Is_Ins_Eligible", "sum"),
+                            Gross_Premium=("PREMIUM", "sum")
+                        )
+                        sc_fi["Fin_In_%"] = np.where(sc_fi["Fin_Elig"] > 0, sc_fi["Fin_In"] / sc_fi["Fin_Elig"] * 100.0, 0.0)
+                        sc_fi["Ins_In_%"] = np.where(sc_fi["Ins_Elig"] > 0, sc_fi["Ins_In"] / sc_fi["Ins_Elig"] * 100.0, 0.0)
+                        sc_fi["Loan_Weighted_Payout_%"] = np.where(sc_fi["Loan_Volume"] > 0, sc_fi["Fin_Payout"] / sc_fi["Loan_Volume"] * 100.0, 0.0)
+                        sc_fi["Avg_Payout_Car"] = np.where(sc_fi["Fin_In"] > 0, sc_fi["Fin_Payout"] / sc_fi["Fin_In"], 0.0)
+                        sc_fi = sc_fi.sort_values(["Fin_Payout", "Fin_In", "Ins_In"], ascending=[False, False, False]).reset_index(drop=True)
+                        sc_fi.insert(0, "Rank", range(1, len(sc_fi) + 1))
+
+                        disp_fi_sc_cols = ["Rank"] + g_fi_cols + ["Total_Cars", "Fin_In", "Fin_Out", "Fin_In_%", "Loan_Volume", "Fin_Payout", "Loan_Weighted_Payout_%", "Avg_Payout_Car", "Ins_In", "Ins_Out", "Ins_In_%", "Gross_Premium"]
+                        gt_fisc = {c: "" for c in disp_fi_sc_cols}
+                        gt_fisc["Rank"] = "TOTAL"
+                        gt_fisc[g_fi_cols[0]] = "GRAND TOTAL"
+                        for c_s in ["Total_Cars", "Fin_In", "Fin_Out", "Loan_Volume", "Fin_Payout", "Ins_In", "Ins_Out", "Gross_Premium"]:
+                            gt_fisc[c_s] = sc_fi[c_s].sum()
+                        gt_fisc["Fin_In_%"] = (sc_fi["Fin_In"].sum() / sc_fi["Fin_Elig"].sum() * 100.0) if sc_fi["Fin_Elig"].sum() > 0 else 0.0
+                        gt_fisc["Ins_In_%"] = (sc_fi["Ins_In"].sum() / sc_fi["Ins_Elig"].sum() * 100.0) if sc_fi["Ins_Elig"].sum() > 0 else 0.0
+                        gt_fisc["Loan_Weighted_Payout_%"] = (sc_fi["Fin_Payout"].sum() / sc_fi["Loan_Volume"].sum() * 100.0) if sc_fi["Loan_Volume"].sum() > 0 else 0.0
+                        gt_fisc["Avg_Payout_Car"] = (sc_fi["Fin_Payout"].sum() / sc_fi["Fin_In"].sum()) if sc_fi["Fin_In"].sum() > 0 else 0.0
+
+                        sc_fi_final = pd.concat([sc_fi[disp_fi_sc_cols], pd.DataFrame([gt_fisc])], ignore_index=True)
+                        st.dataframe(
+                            sc_fi_final.style.apply(
+                                lambda r: ["background-color: #1E3A8A; color: white; font-weight: bold" if str(r.get("Rank", "")) == "TOTAL" else "" for _ in r],
+                                axis=1
+                            ).format({
+                                "Total_Cars": "{:.0f}", "Fin_In": "{:.0f}", "Fin_Out": "{:.0f}", "Fin_In_%": "{:.1f}%",
+                                "Loan_Volume": lambda x: f"₹ {format_lakhs(x)}",
+                                "Fin_Payout": lambda x: f"₹ {format_lakhs(x)}",
+                                "Loan_Weighted_Payout_%": "{:.2f}%",
+                                "Avg_Payout_Car": lambda x: f"₹ {format_lakhs(x)}",
+                                "Ins_In": "{:.0f}", "Ins_Out": "{:.0f}", "Ins_In_%": "{:.1f}%",
+                                "Gross_Premium": lambda x: f"₹ {format_lakhs(x)}"
+                            }),
+                            use_container_width=True, height=520
+                        )
+                        st.download_button(
+                            f"📥 Download {sc_dim_choice} F&I Scorecard (.xlsx)",
+                            data=to_excel(sc_fi_final),
+                            file_name=f"FI_Scorecard_{sc_dim_choice.split()[1]}.xlsx",
+                            key="dl_fi_sc_btn"
+                        )
+
+            # =========================================================================
+            # SUB-TAB 4: MONTH-ON-MONTH F&I TREND
+            # =========================================================================
+            if "📈 4. Month-on-Month F&I Trend" in fi_tab_map:
+                with fi_tab_map["📈 4. Month-on-Month F&I Trend"]:
+                    st.subheader("📈 Month-on-Month Finance & Insurance Penetration, Payouts & Premium")
+                    if fi_df.empty:
+                        st.info("ℹ️ No data available for current filters.")
+                    else:
+                        mom_fi = fi_df.groupby(["Month_Sort", "Month_Lbl"], as_index=False).agg(
+                            Total_Cars=("Chassis No.", "count"),
+                            Fin_In=("Is_Fin_In", "sum"),
+                            Fin_Out=("Is_Fin_Out", "sum"),
+                            Fin_Elig=("Is_Fin_Eligible", "sum"),
+                            Loan_Volume=("Loan Amount", "sum"),
+                            Fin_Payout=("Finance Payout receivable", "sum"),
+                            Ins_In=("Is_Ins_In", "sum"),
+                            Ins_Out=("Is_Ins_Out", "sum"),
+                            Ins_Elig=("Is_Ins_Eligible", "sum"),
+                            Gross_Premium=("PREMIUM", "sum")
+                        ).sort_values("Month_Sort")
+
+                        mom_fi["Fin_In_%"] = np.where(mom_fi["Fin_Elig"] > 0, mom_fi["Fin_In"] / mom_fi["Fin_Elig"] * 100.0, 0.0)
+                        mom_fi["Ins_In_%"] = np.where(mom_fi["Ins_Elig"] > 0, mom_fi["Ins_In"] / mom_fi["Ins_Elig"] * 100.0, 0.0)
+                        mom_fi["Loan_Weighted_Payout_%"] = np.where(mom_fi["Loan_Volume"] > 0, mom_fi["Fin_Payout"] / mom_fi["Loan_Volume"] * 100.0, 0.0)
+
+                        mom_fi_disp = mom_fi[["Month_Lbl", "Total_Cars", "Fin_In", "Fin_Out", "Fin_In_%", "Loan_Volume", "Fin_Payout", "Loan_Weighted_Payout_%", "Ins_In", "Ins_Out", "Ins_In_%", "Gross_Premium"]].copy()
+                        st.dataframe(
+                            mom_fi_disp.style.format({
+                                "Total_Cars": "{:.0f}", "Fin_In": "{:.0f}", "Fin_Out": "{:.0f}", "Fin_In_%": "{:.1f}%",
+                                "Loan_Volume": lambda x: f"₹ {format_lakhs(x)}",
+                                "Fin_Payout": lambda x: f"₹ {format_lakhs(x)}",
+                                "Loan_Weighted_Payout_%": "{:.2f}%",
+                                "Ins_In": "{:.0f}", "Ins_Out": "{:.0f}", "Ins_In_%": "{:.1f}%",
+                                "Gross_Premium": lambda x: f"₹ {format_lakhs(x)}"
+                            }),
+                            use_container_width=True
+                        )
+
+                        mt1, mt2 = st.columns(2)
+                        with mt1:
+                            st.plotly_chart(px.line(mom_fi_disp, x="Month_Lbl", y=["Fin_In_%", "Ins_In_%"], markers=True, title="📈 Month-Wise Finance In-House % vs Insurance In-House %"), use_container_width=True)
+                        with mt2:
+                            st.plotly_chart(px.bar(mom_fi_disp, x="Month_Lbl", y=["Fin_Payout", "Gross_Premium"], barmode="group", title="💰 Month-Wise Finance Payout vs Insurance Gross Premium"), use_container_width=True)
+
+            # =========================================================================
+            # SUB-TAB 5: VEHICLE AUDIT LEDGER & MASTER WORKBOOK
+            # =========================================================================
+            if "🔍 5. Vehicle Audit Ledger & Master Workbook" in fi_tab_map:
+                with fi_tab_map["🔍 5. Vehicle Audit Ledger & Master Workbook"]:
+                    st.subheader("🔍 Vehicle-Level F&I Audit Ledger & Multi-Sheet Excel Export")
+                    audit_mode = st.selectbox("Filter Audit Vehicles:", [
+                        "All Filtered Vehicles",
+                        "💳 In-House Finance Cases Only",
+                        "🚨 In-House Finance with Zero/Missing Payout (₹ 0)",
+                        "🔴 Out-House Finance Cases (Lost Bank Opportunity)",
+                        "🛡️ In-House Insurance Cases Only",
+                        "⚠️ In-House Insurance Missing Policy Number",
+                        "🟠 Out-House Insurance Cases (Lost Policy Opportunity)"
+                    ], key="fi_audit_mode_sel")
+
+                    aud_df = fi_df.copy()
+                    if "In-House Finance Cases Only" in audit_mode:
+                        aud_df = aud_df[aud_df["Is_Fin_In"] == 1]
+                    elif "Zero/Missing Payout" in audit_mode:
+                        aud_df = aud_df[(aud_df["Is_Fin_In"] == 1) & (aud_df["Finance Payout receivable"] <= 0)]
+                    elif "Out-House Finance Cases" in audit_mode:
+                        aud_df = aud_df[aud_df["Is_Fin_Out"] == 1]
+                    elif "In-House Insurance Cases Only" in audit_mode:
+                        aud_df = aud_df[aud_df["Is_Ins_In"] == 1]
+                    elif "Missing Policy Number" in audit_mode:
+                        aud_df = aud_df[(aud_df["Is_Ins_In"] == 1) & (aud_df["Policy NO"].str.upper().isin(["", "0", "0.0", "NAN", "NONE"]))]
+                    elif "Out-House Insurance Cases" in audit_mode:
+                        aud_df = aud_df[aud_df["Is_Ins_Out"] == 1]
+
+                    aud_cols = [c for c in [
+                        "Invoice Date", "Chassis No.", "Customer Name", "Outlet", "Segment", "Model",
+                        "Sales Consultant Name", "ASM", "SM", "Sale Invoice Amount With GST",
+                        "FINANCE IN/OUT", "Name of the Financier", "Loan Amount", "% of payout", "Finance Payout receivable",
+                        "INSURANCE IN/OUT", "Insurance Company Name", "Policy NO", "IDV", "OD PREMIUM", "PREMIUM", "INS DISCOUNT %"
+                    ] if c in aud_df.columns]
+
+                    st.markdown(f"**Showing `{len(aud_df)}` vehicles** | Payout Receivable: **`₹ {format_lakhs(aud_df['Finance Payout receivable'].sum())}`** | Gross Insurance Premium: **`₹ {format_lakhs(aud_df['PREMIUM'].sum())}`**")
+                    st.dataframe(aud_df[aud_cols], use_container_width=True)
+
+                    dl_fi1, dl_fi2 = st.columns(2)
+                    with dl_fi1:
+                        st.download_button(
+                            "📥 Download Filtered F&I Ledger (.xlsx)",
+                            data=to_excel(aud_df[aud_cols]),
+                            file_name="Filtered_FI_Audit_Ledger.xlsx",
+                            use_container_width=True, key="dl_fi_aud_1"
+                        )
+                    with dl_fi2:
+                        def _build_master_fi_workbook():
+                            bio_fi = io.BytesIO()
+                            with pd.ExcelWriter(bio_fi, engine="openpyxl") as writer:
+                                if not fin_in_df.empty:
+                                    fin_in_df.groupby("Name of the Financier", as_index=False).agg(
+                                        Cases=("Chassis No.", "count"), Loan_Amount=("Loan Amount", "sum"),
+                                        Payout_Receivable=("Finance Payout receivable", "sum")
+                                    ).to_excel(writer, index=False, sheet_name="1_Bank_Wise_Payouts")
+                                if not ins_in_df.empty:
+                                    ins_in_df.groupby("Insurance Company Name", as_index=False).agg(
+                                        Policies=("Chassis No.", "count"), Total_IDV=("IDV", "sum"),
+                                        OD_Premium=("OD PREMIUM", "sum"), Gross_Premium=("PREMIUM", "sum")
+                                    ).to_excel(writer, index=False, sheet_name="2_Insurer_Wise_Summary")
+                                fi_df.groupby(["Outlet", "Segment"], as_index=False).agg(
+                                    Total_Cars=("Chassis No.", "count"), Fin_In=("Is_Fin_In", "sum"), Fin_Out=("Is_Fin_Out", "sum"),
+                                    Fin_Payout=("Finance Payout receivable", "sum"), Ins_In=("Is_Ins_In", "sum"),
+                                    Ins_Out=("Is_Ins_Out", "sum"), Gross_Premium=("PREMIUM", "sum")
+                                ).to_excel(writer, index=False, sheet_name="3_Outlet_Segment_FI")
+                                fi_df.groupby(["Sales Consultant Name", "Outlet"], as_index=False).agg(
+                                    Total_Cars=("Chassis No.", "count"), Fin_In=("Is_Fin_In", "sum"),
+                                    Fin_Payout=("Finance Payout receivable", "sum"), Ins_In=("Is_Ins_In", "sum"),
+                                    Gross_Premium=("PREMIUM", "sum")
+                                ).to_excel(writer, index=False, sheet_name="4_Consultant_Wise_FI")
+                                fi_df[(fi_df["Is_Fin_In"] == 1) & (fi_df["Finance Payout receivable"] <= 0)][aud_cols].to_excel(writer, index=False, sheet_name="5_Missing_Payout_Alert")
+                                fi_df[aud_cols].to_excel(writer, index=False, sheet_name="6_Complete_FI_Ledger")
+                            return bio_fi.getvalue()
+
+                        st.download_button(
+                            "📊 Download 6-Sheet Master F&I Workbook (.xlsx)",
+                            data=_build_master_fi_workbook(),
+                            file_name=f"Master_FI_Command_Workbook_{g_start_date}_to_{g_end_date}.xlsx",
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            type="primary", use_container_width=True, key="dl_fi_master_wb"
+                        )
+                        
         # ==========================================
         # 8. AI SMART SEARCH
         # ==========================================
@@ -5115,7 +5633,7 @@ function showTab(id, btn){
         # ==========================================
         elif selected_tab == "Multi-Year Target vs Achv Hub":
             st.header("🎯 Multi-Year Target vs Achievement Hub (Billing, Model Retail & FSC Retail)")
-            st.info("💡 **100% Clean Slate & Exact Overwrite Manager**: Billing, Model Retail mariyu **FSC Wise Retail** manual Targets **Exact Overwrite (`=`)** avuthayi. Model Retail mariyu FSC Retail lo **Achievement** నేరుగా మీ **ONE REPORT (`Retail Type (New/Demo)` లోని Pure Retail మాత్రమే)** నుండి ఆటోమేటిక్‌గా లెక్కించబడుతుంది!")
+            st.info("💡 **100% Clean Slate & Exact Overwrite Manager**: Billing, Model Retail, and **FSC-Wise Retail** manual targets will use **Exact Overwrite (`=`)**. Achievement for Model Retail and FSC Retail will be calculated automatically and directly from **ONE REPORT**, considering only **Pure Retail** entries under `Retail Type (New/Demo)`.")
 
             import openpyxl
 
