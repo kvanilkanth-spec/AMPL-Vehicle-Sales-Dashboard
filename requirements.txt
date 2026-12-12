@@ -4,3 +4,5 @@ plotly
 openpyxl
 bcrypt
 pdfkit
+python-pptx
+matplotlib
