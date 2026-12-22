@@ -2970,40 +2970,139 @@ else:
                     st.markdown("### 🌍 360° Individual / Group Deep-Dive Profile (Target vs ACH, Rank, Averages & F&I %)")
                     dp1, dp2, dp3 = st.columns([1.2, 1.5, 1.3])
                     with dp1:
-                        prof_cat = st.selectbox("1. Select Profile Category:", ["FSC (Sales Consultant)", "ASM", "SM", "OUTLET", "Segment"], key="perf_360_cat")
-                    cat_col_map = {"FSC (Sales Consultant)": "FSC_Clean", "ASM": "ASM", "SM": "SM", "OUTLET": "Outlet", "Segment": "Segment_Clean"}
+                        prof_cat = st.selectbox("1. Select Profile Category:", ["AGM", "FSC (Sales Consultant)", "ASM", "SM", "OUTLET", "Segment"], key="perf_360_cat")
+                    cat_col_map = {"AGM": "AGM", "FSC (Sales Consultant)": "FSC_Clean", "ASM": "ASM", "SM": "SM", "OUTLET": "Outlet", "Segment": "Segment_Clean"}
                     p_col = cat_col_map[prof_cat]
-                    ent_options = sorted([x for x in p_filt[p_col].dropna().unique().tolist() if x and x != "Unknown"])
+
+                    p_360 = p_filt.copy()
+                    if p_col not in p_360.columns:
+                        p_360[p_col] = ""
+
+                    if p_col == "AGM":
+                        _agm_s = p_360["AGM"].fillna("").astype(str).str.strip()
+                        _bad = _agm_s.str.upper().isin(["", "UNKNOWN", "NAN", "NONE", "0", "NOT AVAILABLE"])
+                        if _bad.all() and raw_df is not None and not raw_df.empty and "AGM" in raw_df.columns:
+                            _tmp_r = raw_df.copy()
+                            _tmp_r["_fk"] = _tmp_r["Sales Consultant Name"].fillna("").astype(str).str.strip().str.upper() if "Sales Consultant Name" in _tmp_r.columns else ""
+                            _tmp_r["_ag"] = _tmp_r["AGM"].fillna("").astype(str).str.strip()
+                            _tmp_r = _tmp_r[~_tmp_r["_ag"].str.upper().isin(["", "UNKNOWN", "NAN", "NONE", "0", "NOT AVAILABLE"])]
+                            if not _tmp_r.empty and "FSC_Clean" in p_360.columns:
+                                _r_map = _tmp_r.groupby("_fk")["_ag"].agg(lambda s: s.mode().iloc[0] if not s.mode().empty else s.iloc[0]).to_dict()
+                                p_360["AGM"] = p_360["FSC_Clean"].astype(str).str.strip().str.upper().map(_r_map).fillna("")
+
+                    def _is_valid_ent(v):
+                        s = str(v or "").strip()
+                        return bool(s) and s.upper() not in ["UNKNOWN", "NAN", "NONE", "0", "NOT AVAILABLE"]
+
+                    ent_options = sorted({str(x).strip() for x in p_360[p_col].dropna().tolist() if _is_valid_ent(x)})
                     if not ent_options and not fsc_ta_df.empty:
                         ta_col_alt = "FSC" if p_col == "FSC_Clean" else ("OUTLET" if p_col == "Outlet" else ("Segment" if p_col == "Segment_Clean" else p_col))
                         if ta_col_alt in fsc_ta_df.columns:
-                            ent_options = sorted([x for x in fsc_ta_df[ta_col_alt].dropna().unique().tolist() if x and x != "Unknown"])
+                            ent_options = sorted({str(x).strip() for x in fsc_ta_df[ta_col_alt].dropna().tolist() if _is_valid_ent(x)})
+
                     with dp2:
                         sel_ent = st.selectbox(f"2. Select {prof_cat}:", ent_options if ent_options else ["No Data"], key="perf_360_ent")
+
                     if sel_ent and sel_ent != "No Data":
-                        ent_sales = p_filt[p_filt[p_col] == sel_ent].copy()
-                        ta_match_col = "FSC" if p_col == "FSC_Clean" else ("OUTLET" if p_col == "Outlet" else ("Segment" if p_col == "Segment_Clean" else p_col))
-                        ent_ta = fsc_ta_df[fsc_ta_df[ta_match_col] == sel_ent].copy() if (not fsc_ta_df.empty and ta_match_col in fsc_ta_df.columns) else pd.DataFrame()
-                        e_tgt = float(ent_ta["TGT"].sum()) if not ent_ta.empty else 0.0
-                        e_ach = float(ent_ta["ACH"].sum()) if not ent_ta.empty else 0.0
+                        sel_u = str(sel_ent).strip().upper()
+                        ent_sales = p_360[p_360[p_col].astype(str).str.strip().str.upper() == sel_u].copy()
+
+                        if p_col == "AGM":
+                            _agm_tgt_rows = []
+                            if os.path.exists("fsc_retail_hub_entries.json"):
+                                try:
+                                    with open("fsc_retail_hub_entries.json", "r", encoding="utf-8") as _fh_agm:
+                                        _st_agm = json.load(_fh_agm)
+                                    _ents_agm = (_st_agm.get(sel_perf_fy, {}) or {}).get("entries", []) or []
+                                    for er in _ents_agm:
+                                        if str(er.get("AGM") or "").strip().upper() == sel_u:
+                                            _m_a = str(er.get("Month") or "").strip()
+                                            _t_a = float(pd.to_numeric(er.get("TGT", 0.0), errors="coerce") or 0.0)
+                                            _agm_tgt_rows.append({"Month": _m_a, "TGT": _t_a})
+                                except Exception:
+                                    pass
+
+                            _tgt_by_m = {}
+                            if _agm_tgt_rows:
+                                _df_tm = pd.DataFrame(_agm_tgt_rows)
+                                _tgt_by_m = _df_tm.groupby("Month")["TGT"].sum().to_dict()
+
+                            _ach_by_m = {}
+                            _one_agm_df = pd.DataFrame()
+                            if raw_df is not None and not raw_df.empty and "AGM" in raw_df.columns:
+                                _one_agm_df = raw_df[raw_df["AGM"].astype(str).str.strip().str.upper() == sel_u].copy()
+                                if "Retail Type (New/Demo)" in _one_agm_df.columns:
+                                    _r_up = _one_agm_df["Retail Type (New/Demo)"].fillna("").astype(str).str.strip().str.upper()
+                                    _one_agm_df = _one_agm_df[(~_r_up.str.contains("DEMO", na=False)) & (~_r_up.str.contains("CO-DEALER|CO DEALER|CODEALER", na=False, regex=True))].copy()
+                                if not _one_agm_df.empty and "Invoice Date" in _one_agm_df.columns:
+                                    _one_agm_df["Invoice Date"] = pd.to_datetime(_one_agm_df["Invoice Date"], errors="coerce")
+                                    _one_agm_df["_ML"] = _one_agm_df["Invoice Date"].dt.strftime("%b-%Y")
+                                    _ach_by_m = _one_agm_df.groupby("_ML").size().to_dict()
+
+                            _all_m_agm = sorted(set(_tgt_by_m.keys()) | set(_ach_by_m.keys()))
+                            if sel_p_months:
+                                _all_m_agm = [m for m in _all_m_agm if m in set(sel_p_months)]
+
+                            _ent_ta_rows = []
+                            for m_k in _all_m_agm:
+                                _t_v = float(_tgt_by_m.get(m_k, 0.0))
+                                _a_v = float(_ach_by_m.get(m_k, 0))
+                                _ent_ta_rows.append({"Month": m_k, "TGT": _t_v, "ACH": _a_v})
+                            ent_ta = pd.DataFrame(_ent_ta_rows) if _ent_ta_rows else pd.DataFrame(columns=["Month", "TGT", "ACH"])
+
+                            if not _one_agm_df.empty:
+                                ent_sales = _one_agm_df.copy()
+                                ent_sales["FSC_Clean"] = ent_sales["Sales Consultant Name"].fillna("Unknown").astype(str).str.strip() if "Sales Consultant Name" in ent_sales.columns else "Unknown"
+                                ent_sales["Segment_Clean"] = ent_sales["Segment"].fillna("PV").astype(str).str.strip() if "Segment" in ent_sales.columns else "PV"
+                                ent_sales["Month_Lbl"] = ent_sales["Invoice Date"].dt.strftime("%b-%Y") if "Invoice Date" in ent_sales.columns else "Unknown"
+                                if "FINANCE IN/OUT" in ent_sales.columns:
+                                    _fu = ent_sales["FINANCE IN/OUT"].fillna("").astype(str).str.strip().str.upper()
+                                    ent_sales["Fin_InHouse"] = (_fu == "IN HOUSE").astype(int)
+                                    ent_sales["Fin_OutHouse"] = (_fu == "OUT HOUSE").astype(int)
+                                    ent_sales["Fin_Valid"] = (~_fu.isin(["OWN FUNDS", "LEASE", "", "NAN", "NONE"])).astype(int)
+                                else:
+                                    ent_sales["Fin_InHouse"] = ent_sales["Fin_OutHouse"] = ent_sales["Fin_Valid"] = 0
+                                if "INSURANCE IN/OUT" in ent_sales.columns:
+                                    _iu = ent_sales["INSURANCE IN/OUT"].fillna("").astype(str).str.strip().str.upper()
+                                    ent_sales["Ins_InHouse"] = (_iu == "IN HOUSE").astype(int)
+                                    ent_sales["Ins_OutHouse"] = (_iu == "OUT HOUSE").astype(int)
+                                else:
+                                    ent_sales["Ins_InHouse"] = ent_sales["Ins_OutHouse"] = 0
+                                if sel_p_months:
+                                    ent_sales = ent_sales[ent_sales["Month_Lbl"].isin(sel_p_months)].copy()
+                        else:
+                            ta_match_col = "FSC" if p_col == "FSC_Clean" else ("OUTLET" if p_col == "Outlet" else ("Segment" if p_col == "Segment_Clean" else p_col))
+                            if not fsc_ta_df.empty and ta_match_col in fsc_ta_df.columns:
+                                ent_ta = fsc_ta_df[fsc_ta_df[ta_match_col].astype(str).str.strip().str.upper() == sel_u].copy()
+                            else:
+                                ent_ta = pd.DataFrame()
+
+                        e_tgt = float(ent_ta["TGT"].sum()) if (not ent_ta.empty and "TGT" in ent_ta.columns) else 0.0
+                        e_ach = float(ent_ta["ACH"].sum()) if (not ent_ta.empty and "ACH" in ent_ta.columns) else 0.0
+                        e_var = e_ach - e_tgt
                         e_ach_pct = (e_ach / e_tgt * 100.0) if e_tgt > 0 else 0.0
+
                         e_units = len(ent_sales)
-                        e_net_mgn = float(ent_sales["FINAL MARGIN"].sum())
-                        e_exp_mgn = float(ent_sales["Expected Final Margin"].sum())
-                        e_int_dsc = float(ent_sales["TOTAL INTERNAL NET DISCOUNTS"].sum())
+                        e_net_mgn = float(ent_sales["FINAL MARGIN"].sum()) if (not ent_sales.empty and "FINAL MARGIN" in ent_sales.columns) else 0.0
+                        e_exp_mgn = float(ent_sales["Expected Final Margin"].sum()) if (not ent_sales.empty and "Expected Final Margin" in ent_sales.columns) else 0.0
+                        e_int_dsc = float(ent_sales["TOTAL INTERNAL NET DISCOUNTS"].sum()) if (not ent_sales.empty and "TOTAL INTERNAL NET DISCOUNTS" in ent_sales.columns) else 0.0
                         e_avg_mgn = (e_net_mgn / e_units) if e_units > 0 else 0.0
                         e_avg_dsc = (e_int_dsc / e_units) if e_units > 0 else 0.0
-                        e_fin_ih = int(ent_sales["Fin_InHouse"].sum())
-                        e_fin_oh = int(ent_sales["Fin_OutHouse"].sum())
-                        e_fin_val = int(ent_sales["Fin_Valid"].sum())
+
+                        e_fin_ih = int(ent_sales["Fin_InHouse"].sum()) if (not ent_sales.empty and "Fin_InHouse" in ent_sales.columns) else 0
+                        e_fin_oh = int(ent_sales["Fin_OutHouse"].sum()) if (not ent_sales.empty and "Fin_OutHouse" in ent_sales.columns) else 0
+                        e_fin_val = int(ent_sales["Fin_Valid"].sum()) if (not ent_sales.empty and "Fin_Valid" in ent_sales.columns) else 0
                         e_fin_ih_pct = (e_fin_ih / e_fin_val * 100.0) if e_fin_val > 0 else 0.0
                         e_fin_oh_pct = (e_fin_oh / e_fin_val * 100.0) if e_fin_val > 0 else 0.0
-                        e_ins_ih = int(ent_sales["Ins_InHouse"].sum())
-                        e_ins_oh = int(ent_sales["Ins_OutHouse"].sum())
+
+                        e_ins_ih = int(ent_sales["Ins_InHouse"].sum()) if (not ent_sales.empty and "Ins_InHouse" in ent_sales.columns) else 0
+                        e_ins_oh = int(ent_sales["Ins_OutHouse"].sum()) if (not ent_sales.empty and "Ins_OutHouse" in ent_sales.columns) else 0
                         e_ins_tot = e_ins_ih + e_ins_oh
                         e_ins_ih_pct = (e_ins_ih / e_ins_tot * 100.0) if e_ins_tot > 0 else 0.0
                         e_ins_oh_pct = (e_ins_oh / e_ins_tot * 100.0) if e_ins_tot > 0 else 0.0
-                        peer_units = p_filt.groupby(p_col).size().sort_values(ascending=False)
+
+                        peer_valid = p_360[p_360[p_col].apply(_is_valid_ent)]
+                        peer_units = peer_valid.groupby(p_col).size().sort_values(ascending=False) if not peer_valid.empty else pd.Series(dtype=int)
                         e_rank = int(list(peer_units.index).index(sel_ent) + 1) if sel_ent in peer_units.index else "-"
                         e_peer_tot = len(peer_units)
 
@@ -3042,7 +3141,7 @@ else:
                             <div style="background:#eff6ff; padding:14px; border-radius:10px; border-left:4px solid #2563eb; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
                                 <div style="font-size:11px; color:#1e40af; font-weight:700;">🎯 TGT vs PURE ACH</div>
                                 <div style="font-size:20px; font-weight:800; color:#1e3a8a;">{format_lakhs(e_ach)} / {format_lakhs(e_tgt)}</div>
-                                <div style="font-size:11px; color:#1d4ed8;">Achv: {e_ach_pct:.1f}%</div>
+                                <div style="font-size:11px; color:#1d4ed8;">Achv: {e_ach_pct:.1f}% | Var: {e_var:+.0f}</div>
                             </div>
                             <div style="background:#f0fdf4; padding:14px; border-radius:10px; border-left:4px solid #16a34a; box-shadow:0 2px 6px rgba(0,0,0,0.06);">
                                 <div style="font-size:11px; color:#166534; font-weight:700;">💵 NET MARGIN & AVG</div>
@@ -8018,6 +8117,7 @@ function showTab(id, btn){
                                 tgt_f = 0.0 if pd.isna(tgt_num) else float(tgt_num)
                                 seg_v = _norm_fsc_seg(ws_me.cell(r_i, h_idx["SEGMENT"]).value if "SEGMENT" in h_idx else "PV")
                                 gm_v = str(ws_me.cell(r_i, h_idx["GM"]).value or "").strip() if "GM" in h_idx else ""
+                                agm_v = str(ws_me.cell(r_i, h_idx["AGM"]).value or "").strip() if "AGM" in h_idx else ""
                                 sm_v = str(ws_me.cell(r_i, h_idx["SM"]).value or "").strip() if "SM" in h_idx else ""
                                 asm_v = str(ws_me.cell(r_i, h_idx["ASM"]).value or "").strip() if "ASM" in h_idx else ""
                                 out_v = str(ws_me.cell(r_i, h_idx["OUTLET"]).value or "").strip() if "OUTLET" in h_idx else ""
@@ -8025,6 +8125,7 @@ function showTab(id, btn){
                                 parsed_entries.append({
                                     "Month": m_norm, "Segment": seg_v,
                                     "GM": gm_v if gm_v.upper() != "NAN" else "",
+                                    "AGM": agm_v if agm_v.upper() not in ["NAN", "NONE", "0", "NOT AVAILABLE"] else "",
                                     "SM": sm_v if sm_v.upper() != "NAN" else "",
                                     "ASM": asm_v if asm_v.upper() != "NAN" else "",
                                     "FSC": apply_fsc_rename(fsc_v),
@@ -8200,6 +8301,8 @@ function showTab(id, btn){
                 with fl5: sel_st_filt = st.multiselect("📌 Status:", sorted([x for x in me_df["STATUS"].dropna().astype(str).unique() if x.strip()]), default=[], key="fsc_v2_f_st")
 
                 f_me = me_df.copy()
+                if "AGM" not in f_me.columns:
+                    f_me["AGM"] = ""
                 if sel_m_filt: f_me = f_me[f_me["Month"].isin(sel_m_filt)]
                 if sel_s_filt: f_me = f_me[f_me["Segment"].isin(sel_s_filt)]
                 if sel_o_filt: f_me = f_me[f_me["OUTLET"].astype(str).isin(sel_o_filt)]
@@ -8231,6 +8334,11 @@ function showTab(id, btn){
                 </div>
                 """, unsafe_allow_html=True)
 
+                if not f_me.empty:
+                    try:
+                        f_me = _enrich_agm_from_one_report(f_me, raw_df if "raw_df" in locals() else None)
+                    except Exception:
+                        pass
                 rep_sub1, rep_sub2, rep_sub3, rep_sub4 = st.tabs([
                     "📋 Monthly_Entry Report (ONE REPORT ACH)",
                     "📈 FSC_Cumulative_Tracker (MoM)",
@@ -8242,9 +8350,13 @@ function showTab(id, btn){
                     if f_me.empty:
                         st.info("ℹ️ No records match the current filter.")
                     else:
-                        show_me = f_me[["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "VAR", "ACH%"]].copy()
+                        _me_cols = ["Month", "Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "VAR", "ACH%"]
+                        for _mc in _me_cols:
+                            if _mc not in f_me.columns:
+                                f_me[_mc] = ""
+                        show_me = f_me[_me_cols].copy()
                         gt_row_me = pd.DataFrame([{
-                            "Month": "GRAND TOTAL", "Segment": "", "GM": "", "SM": "", "ASM": "",
+                            "Month": "GRAND TOTAL", "Segment": "", "GM": "", "AGM": "", "SM": "", "ASM": "",
                             "FSC": "", "OUTLET": "", "STATUS": "",
                             "TGT": show_me["TGT"].sum(), "ACH": show_me["ACH"].sum(), "VAR": show_me["VAR"].sum(),
                             "ACH%": (show_me["ACH"].sum() / show_me["TGT"].sum() * 100.0) if show_me["TGT"].sum() > 0 else 0.0
@@ -8267,7 +8379,7 @@ function showTab(id, btn){
                         for f_n in sorted(f_me["FSC"].unique().tolist()):
                             sub_fn = f_me[f_me["FSC"] == f_n].sort_values("Month")
                             last_r = sub_fn.iloc[-1]
-                            row_obj = {"Segment": last_r["Segment"], "GM": last_r["GM"], "SM": last_r["SM"], "ASM": last_r["ASM"], "FSC": f_n, "OUTLET": last_r["OUTLET"], "STATUS": last_r["STATUS"]}
+                            row_obj = {"Segment": last_r["Segment"], "GM": last_r["GM"], "AGM": last_r.get("AGM", ""), "SM": last_r["SM"], "ASM": last_r["ASM"], "FSC": f_n, "OUTLET": last_r["OUTLET"], "STATUS": last_r["STATUS"]}
                             t_tot_f = a_tot_f = 0.0
                             for m_c in use_m_cols:
                                 m_sub = sub_fn[sub_fn["Month"] == m_c]
@@ -8283,8 +8395,8 @@ function showTab(id, btn){
                             cum_rows_list.append(row_obj)
 
                         cum_df = pd.DataFrame(cum_rows_list)
-                        num_c_cols = [c for c in cum_df.columns if c not in ["Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "ACH %"]]
-                        gt_cum = {c: "" for c in ["Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS"]}
+                        num_c_cols = [c for c in cum_df.columns if c not in ["Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "ACH %"]]
+                        gt_cum = {c: "" for c in ["Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS"]}
                         gt_cum["Segment"] = "GRAND TOTAL"
                         for nc in num_c_cols: gt_cum[nc] = cum_df[nc].sum()
                         gt_cum["ACH %"] = (gt_cum["Total ACH"] / gt_cum["Total TGT"] * 100.0) if gt_cum["Total TGT"] > 0 else 0.0
@@ -8318,7 +8430,8 @@ function showTab(id, btn){
                             st.dataframe(out_s.style.format({"TGT": "{:.0f}", "ACH": "{:.0f}", "Variance": "{:+.0f}", "ACH%": "{:.1f}%"}), use_container_width=True)
 
                 with rep_sub4:
-                    ed_src = f_me[["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH"]].copy().reset_index(drop=True)
+                    _ed_cols = [c for c in ["Month", "Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH"] if c in f_me.columns]
+                    ed_src = f_me[_ed_cols].copy().reset_index(drop=True)
                     status_opts = dd_lists.get("status") or ["Active", "New Joinee", "Transferred", "Left"]
                     edited_me = st.data_editor(
                         ed_src,
@@ -8345,7 +8458,7 @@ function showTab(id, btn){
                             t_num = pd.to_numeric(er_r.get("TGT"), errors="coerce")
                             cleaned_save.append({
                                 "Month": m_val, "Segment": _norm_fsc_seg(er_r.get("Segment", "PV")),
-                                "GM": str(er_r.get("GM") or "").strip(), "SM": str(er_r.get("SM") or "").strip(),
+                                "GM": str(er_r.get("GM") or "").strip(), "AGM": str(er_r.get("AGM") or "").strip(), "SM": str(er_r.get("SM") or "").strip(),
                                 "ASM": str(er_r.get("ASM") or "").strip(), "FSC": f_val,
                                 "OUTLET": str(er_r.get("OUTLET") or "").strip(),
                                 "STATUS": str(er_r.get("STATUS") or "Active").strip() or "Active",
@@ -8356,13 +8469,40 @@ function showTab(id, btn){
                         st.success(f"✅ Saved {len(cleaned_save)} rows for **{act_fsc_fy}**!")
                         time.sleep(0.5); st.rerun()
 
+                
+                def _enrich_agm_from_one_report(df_in, raw_df_in):
+                    if df_in is None or df_in.empty:
+                        return df_in
+                    out = df_in.copy()
+                    if "AGM" not in out.columns:
+                        out["AGM"] = ""
+                    if raw_df_in is not None and not raw_df_in.empty and "AGM" in raw_df_in.columns and "SM" in raw_df_in.columns:
+                        tmp = raw_df_in.copy()
+                        tmp["_agm_clean"] = tmp["AGM"].astype(str).str.strip()
+                        tmp = tmp[tmp["_agm_clean"].ne("") & ~tmp["_agm_clean"].str.upper().isin(["NAN", "NONE", "0", "NOT AVAILABLE"])]
+                        if not tmp.empty:
+                            sm_agm = tmp.groupby(tmp["SM"].astype(str).str.strip().str.upper())["_agm_clean"].agg(lambda s: s.mode().iloc[0] if not s.mode().empty else s.iloc[0]).to_dict()
+                            mask_blank = out["AGM"].fillna("").astype(str).str.strip().isin(["", "nan", "None", "0", "NOT AVAILABLE"])
+                            if "SM" in out.columns:
+                                out.loc[mask_blank, "AGM"] = out.loc[mask_blank, "SM"].astype(str).str.strip().str.upper().map(sm_agm).fillna("")
+                    return out
+
                 def _export_fsc_hub_excel():
+                    _base_me = f_me.copy() if ("f_me" in locals() and isinstance(f_me, pd.DataFrame)) else pd.DataFrame()
+                    if not _base_me.empty:
+                        _base_me = _enrich_agm_from_one_report(_base_me, raw_df if "raw_df" in locals() else None)
                     bio_x = io.BytesIO()
+                    _exp_cols = ["Month", "Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "ACH%"]
+                    _use_cols = [c for c in _exp_cols if c in _base_me.columns] if not _base_me.empty else _exp_cols
+                    exp_me_df = _base_me[_use_cols].copy() if not _base_me.empty else pd.DataFrame(columns=_exp_cols)
+                    if exp_me_df.empty:
+                        exp_me_df = pd.DataFrame([{c: "" for c in _exp_cols}])
                     with pd.ExcelWriter(bio_x, engine="openpyxl") as writer:
-                        exp_me_df = f_me[["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "ACH%"]].copy() if not f_me.empty else pd.DataFrame(columns=["Month", "Segment", "GM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "ACH%"])
                         exp_me_df.to_excel(writer, index=False, sheet_name="Monthly_Entry")
-                        if "cum_df_gt" in locals() and not cum_df_gt.empty:
+                        if "cum_df_gt" in locals() and isinstance(cum_df_gt, pd.DataFrame) and not cum_df_gt.empty:
                             cum_df_gt.to_excel(writer, index=False, sheet_name="FSC_Cumulative_Tracker")
+                        for _ws in writer.book.worksheets:
+                            _ws.sheet_state = "visible"
                     return bio_x.getvalue()
 
                 st.download_button(
