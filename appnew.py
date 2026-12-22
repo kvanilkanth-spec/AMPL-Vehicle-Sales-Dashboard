@@ -8488,17 +8488,59 @@ function showTab(id, btn){
                     return out
 
                 def _export_fsc_hub_excel():
+                    _exp_cols = ["Month", "Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "VAR", "ACH%"]
                     _base_me = f_me.copy() if ("f_me" in locals() and isinstance(f_me, pd.DataFrame)) else pd.DataFrame()
+                    if _base_me.empty and "me_df" in locals() and isinstance(me_df, pd.DataFrame) and not me_df.empty:
+                        _base_me = me_df.copy()
+
+                    if _base_me.empty and os.path.exists(FSC_HUB_STORE_FILE):
+                        try:
+                            with open(FSC_HUB_STORE_FILE, "r", encoding="utf-8") as _fj_exp:
+                                _st_exp = json.load(_fj_exp)
+                            _ents_exp = (_st_exp.get(act_fsc_fy, {}) or {}).get("entries", []) or []
+                            if _ents_exp:
+                                _base_me = pd.DataFrame(_ents_exp)
+                        except Exception:
+                            pass
+
                     if not _base_me.empty:
+                        if "OUTLET" not in _base_me.columns and "Outlet" in _base_me.columns:
+                            _base_me["OUTLET"] = _base_me["Outlet"]
                         _base_me = _enrich_agm_from_one_report(_base_me, raw_df if "raw_df" in locals() else None)
+                        _base_me["TGT"] = pd.to_numeric(_base_me["TGT"] if "TGT" in _base_me.columns else 0.0, errors="coerce"); _base_me["TGT"] = _base_me["TGT"].fillna(0.0) if hasattr(_base_me["TGT"], "fillna") else float(_base_me["TGT"])
+                        _base_me["ACH"] = pd.to_numeric(_base_me["ACH"] if "ACH" in _base_me.columns else 0.0, errors="coerce"); _base_me["ACH"] = _base_me["ACH"].fillna(0.0) if hasattr(_base_me["ACH"], "fillna") else float(_base_me["ACH"])
+                        if "VAR" not in _base_me.columns:
+                            _base_me["VAR"] = _base_me["ACH"] - _base_me["TGT"]
+                        if "ACH%" not in _base_me.columns:
+                            _base_me["ACH%"] = np.where(_base_me["TGT"] > 0, (_base_me["ACH"] / _base_me["TGT"]) * 100.0, 0.0)
+                        for _c_miss in _exp_cols:
+                            if _c_miss not in _base_me.columns:
+                                _base_me[_c_miss] = ""
+                        exp_me_df = _base_me[_exp_cols].copy()
+                    else:
+                        exp_me_df = pd.DataFrame(columns=_exp_cols)
+
+                    _full_fy_df = me_df.copy() if ("me_df" in locals() and isinstance(me_df, pd.DataFrame) and not me_df.empty) else pd.DataFrame()
+                    if not _full_fy_df.empty:
+                        if "OUTLET" not in _full_fy_df.columns and "Outlet" in _full_fy_df.columns:
+                            _full_fy_df["OUTLET"] = _full_fy_df["Outlet"]
+                        _full_fy_df = _enrich_agm_from_one_report(_full_fy_df, raw_df if "raw_df" in locals() else None)
+                        _full_fy_df["TGT"] = pd.to_numeric(_full_fy_df["TGT"] if "TGT" in _full_fy_df.columns else 0.0, errors="coerce"); _full_fy_df["TGT"] = _full_fy_df["TGT"].fillna(0.0) if hasattr(_full_fy_df["TGT"], "fillna") else float(_full_fy_df["TGT"])
+                        _full_fy_df["ACH"] = pd.to_numeric(_full_fy_df["ACH"] if "ACH" in _full_fy_df.columns else 0.0, errors="coerce"); _full_fy_df["ACH"] = _full_fy_df["ACH"].fillna(0.0) if hasattr(_full_fy_df["ACH"], "fillna") else float(_full_fy_df["ACH"])
+                        if "VAR" not in _full_fy_df.columns:
+                            _full_fy_df["VAR"] = _full_fy_df["ACH"] - _full_fy_df["TGT"]
+                        if "ACH%" not in _full_fy_df.columns:
+                            _full_fy_df["ACH%"] = np.where(_full_fy_df["TGT"] > 0, (_full_fy_df["ACH"] / _full_fy_df["TGT"]) * 100.0, 0.0)
+                        for _c_miss in _exp_cols:
+                            if _c_miss not in _full_fy_df.columns:
+                                _full_fy_df[_c_miss] = ""
+                        _full_fy_df = _full_fy_df[_exp_cols].copy()
+
                     bio_x = io.BytesIO()
-                    _exp_cols = ["Month", "Segment", "GM", "AGM", "SM", "ASM", "FSC", "OUTLET", "STATUS", "TGT", "ACH", "ACH%"]
-                    _use_cols = [c for c in _exp_cols if c in _base_me.columns] if not _base_me.empty else _exp_cols
-                    exp_me_df = _base_me[_use_cols].copy() if not _base_me.empty else pd.DataFrame(columns=_exp_cols)
-                    if exp_me_df.empty:
-                        exp_me_df = pd.DataFrame([{c: "" for c in _exp_cols}])
                     with pd.ExcelWriter(bio_x, engine="openpyxl") as writer:
                         exp_me_df.to_excel(writer, index=False, sheet_name="Monthly_Entry")
+                        if not _full_fy_df.empty:
+                            _full_fy_df.to_excel(writer, index=False, sheet_name="Full_FY_Monthly_Entry")
                         if "cum_df_gt" in locals() and isinstance(cum_df_gt, pd.DataFrame) and not cum_df_gt.empty:
                             cum_df_gt.to_excel(writer, index=False, sheet_name="FSC_Cumulative_Tracker")
                         for _ws in writer.book.worksheets:
